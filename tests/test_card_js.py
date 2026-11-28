@@ -41,6 +41,9 @@ _MODULES = [
     "flow-card.js",
     "season.js",
     "season-card.js",
+    "hot-water.js",
+    "hot-water-card.js",
+    "circulation-card.js",
 ]
 
 _IMPORT_RE = re.compile(
@@ -1184,3 +1187,146 @@ def test_season_hours_helpers(ctx) -> None:
         "hoursUntilOff('2026-11-20T00:00:00Z', 48, Date.parse('2026-11-21T00:00:00Z'))"
     ) == pytest.approx(24)
     assert ctx.eval("hoursUntilOff(null, 48, 0)") is None
+
+
+_HOT_WATER_RENDER_SETUP = """
+var HE = {}, HS = {};
+function hadd(id, key, state, attributes, extra) {
+  HE[id] = {entity_id: id, platform: 'heating_controller', translation_key: key, device_id: 'hw'};
+  HS[id] = Object.assign({entity_id: id, state: String(state), attributes: attributes || {}}, extra || {});
+}
+var NUMBER_ATTRS = {min: 30, max: 70, step: 1, unit_of_measurement: '°C'};
+hadd('sensor.ww_soll', 'hot_water_target', 50, {mode: 'normal', manual: 'auto', last_written: 50,
+  last_write: new Date(Date.now() - 5 * 60000).toISOString(), last_error: null, heating_season: true,
+  water_heater_entity: 'water_heater.ww', tank_temperature_entity: 'sensor.speicher'});
+hadd('sensor.ww_phase', 'hot_water_phase', 'charge_window');
+hadd('select.ww_modus', 'hot_water_mode', 'auto', {options: ['auto', 'normal', 'surplus']});
+hadd('switch.ww_boost', 'hot_water_boost', 'off');
+hadd('binary_sensor.ww_ladung', 'hot_water_charging', 'on');
+hadd('sensor.ww_legio', 'legionella_status', 'idle', {last_start: null, last_success: null,
+  failure: null, outlet_ok: false, return_ok: false});
+hadd('binary_sensor.ww_legio_fail', 'legionella_failed', 'off');
+hadd('button.ww_legio', 'legionella_start', 'unknown');
+['normal', 'surplus', 'boost', 'night', 'window', 'heating_night', 'heating_window', 'legionella']
+  .forEach(function (key, i) { hadd('number.ww_' + key, 'hot_water_' + key, 40 + i, NUMBER_ATTRS); });
+HS['number.ww_legionella'].state = '70';
+hadd('sensor.ww_zirk', 'circulation_reason', 'cooled', {pump_entity: 'switch.pumpe',
+  return_entity: 'sensor.ruecklauf', outlet_entity: null});
+hadd('switch.ww_haupt', 'circulation_main', 'on');
+hadd('switch.ww_dauer', 'circulation_continuous', 'off');
+HS['water_heater.ww'] = {entity_id: 'water_heater.ww', state: 'heat_pump',
+  attributes: {temperature: 50, current_temperature: 44, operation_list: ['off', 'heat_pump', 'performance']}};
+HS['sensor.kalt'] = {entity_id: 'sensor.kalt', state: '12.34', attributes: {unit_of_measurement: '°C', friendly_name: 'Kaltwasser Zulauf'}};
+HS['binary_sensor.zapfung'] = {entity_id: 'binary_sensor.zapfung', state: 'off', attributes: {}};
+HS['sensor.speicher'] = {entity_id: 'sensor.speicher', state: '43.5', attributes: {}};
+HS['switch.pumpe'] = {entity_id: 'switch.pumpe', state: 'on', attributes: {},
+  last_changed: new Date(Date.now() - 3 * 60000).toISOString()};
+HS['sensor.ruecklauf'] = {entity_id: 'sensor.ruecklauf', state: '38.2', attributes: {}};
+var HW_HASS = {entities: HE, states: HS, locale: {language: 'de'},
+  formatEntityState: function (stateObj, state) { return 'F:' + (state === undefined ? stateObj.state : state); }};
+function renderCard(Card, config) {
+  var card = new Card();
+  card.setConfig(config || {});
+  card.hass = HW_HASS;
+  return card.shadowRoot.innerHTML;
+}
+"""
+
+
+def test_hot_water_card_renders(ctx) -> None:
+    ctx.eval(_FLOW_RENDER_SETUP)
+    ctx.eval(_HOT_WATER_RENDER_SETUP)
+    html = ctx.eval("renderCard(HeatingControllerHotWaterCard)")
+    for broken in ("undefined", "NaN", "null", "hw_"):
+        assert broken not in html
+    assert ">Warmwasser<" in html and "Speicher</h3>" in html
+    # Charging chip, no legionella warning.
+    assert "Ladung läuft" in html and "fehlgeschlagen" not in html
+    # Mode: the chosen option is marked, the others select theirs.
+    assert 'class="active" data-entity="select.ww_modus">F:auto<' in html
+    assert 'data-option="surplus" data-target="select.ww_modus">F:surplus<' in html
+    assert 'class="pill boost" data-toggle="switch.ww_boost"' in html
+    # Tank from its own sensor, charging marks it pending; phase in HA wording.
+    assert 'class="term pending" data-entity="sensor.speicher"' in html
+    assert ">43.5\u00a0°C<" in html and ">50.0\u00a0°C<" in html
+    assert ">F:charge_window<" in html
+    assert "Erzeuger steht auf</span> 50.0\u00a0°C" in html
+    assert "Geschrieben</span> 50.0\u00a0°C · vor 5 min" in html
+    # Legionella idle: start offered, no outlet/return checks.
+    assert 'data-press="button.ww_legio"' in html and "Auslass" not in html
+    # Heating season charge window marks its own number; 70 is at max.
+    assert 'class="name active" data-entity="number.ww_heating_window">Ladefenster Heizperiode<' in html
+    assert 'data-set="number.ww_normal" data-value="39"' in html
+    assert 'data-set="number.ww_legionella" data-value="69"' in html
+    assert 'disabled>+<' in html.split('data-entity="number.ww_legionella"')[1]
+    assert 'disabled>' not in html.split('data-entity="number.ww_legionella"')[0]
+    assert "<details>" in html
+
+
+def test_hot_water_card_legionella_running(ctx) -> None:
+    ctx.eval(_FLOW_RENDER_SETUP)
+    ctx.eval(_HOT_WATER_RENDER_SETUP)
+    ctx.eval("HS['sensor.ww_legio'].state = 'running'; HS['sensor.ww_legio'].attributes.outlet_ok = true;")
+    ctx.eval("HS['binary_sensor.ww_legio_fail'].state = 'on'; HS['sensor.ww_soll'].attributes.last_error = 'timeout';")
+    ctx.eval("HS['sensor.ww_soll'].attributes.heating_season = false; HS['sensor.ww_phase'].state = 'night';")
+    html = ctx.eval("renderCard(HeatingControllerHotWaterCard)")
+    assert "data-press" not in html
+    assert 'class="chip warn"' in html
+    assert ">Auslass</span><span>✓<" in html and ">Rücklauf</span><span>✗<" in html
+    assert 'class="error"' in html and "timeout" in html
+    assert 'class="name active" data-entity="number.ww_night">Nacht<' in html
+
+
+def test_hot_water_active_number(ctx) -> None:
+    assert ctx.eval("activeNumber('night', true)") == "heating_night"
+    assert ctx.eval("activeNumber('charge_window', false)") == "window"
+    assert ctx.eval("activeNumber('boost', true)") == "boost"
+    assert ctx.eval("activeNumber('x', true)") is None
+    assert ctx.eval("steppedValue('46', {min: 30, max: 70, step: 1}, 1)") == 47
+    assert ctx.eval("steppedValue('70', {min: 30, max: 70, step: 1}, 1)") is None
+    assert ctx.eval("steppedValue('unknown', {}, 1)") is None
+
+
+def test_circulation_card_renders(ctx) -> None:
+    ctx.eval(_FLOW_RENDER_SETUP)
+    ctx.eval(_HOT_WATER_RENDER_SETUP)
+    html = ctx.eval("renderCard(HeatingControllerCirculationCard)")
+    for broken in ("undefined", "NaN", "null", "circ_"):
+        assert broken not in html
+    assert ">Zirkulation<" in html
+    assert 'class="pill on" data-toggle="switch.ww_haupt"' in html
+    assert 'class="pill" data-toggle="switch.ww_dauer"' in html
+    assert 'class="term ok" data-entity="switch.pumpe"' in html and ">Läuft<" in html
+    assert ">F:cooled<" in html and ">38.2\u00a0°C<" in html
+    # The reason stands in a row of its own, before pump and loop.
+    assert html.index(">F:cooled<") < html.index("switch.pumpe") < html.index(">38.2")
+    assert "Auslass" not in html
+    assert "Geschaltet</span> vor 3 min" in html
+
+
+def test_cards_show_empty_without_device(ctx) -> None:
+    ctx.eval(_FLOW_RENDER_SETUP)
+    ctx.eval(_HOT_WATER_RENDER_SETUP)
+    ctx.eval("HW_HASS = {entities: {}, states: {}, locale: {language: 'de'}}")
+    assert "Kein Warmwasser-Gerät" in ctx.eval("renderCard(HeatingControllerHotWaterCard)")
+    assert "Keine Zirkulation" in ctx.eval("renderCard(HeatingControllerCirculationCard)")
+
+
+def test_cards_show_extra_entities_and_heater_modes(ctx) -> None:
+    ctx.eval(_FLOW_RENDER_SETUP)
+    ctx.eval(_HOT_WATER_RENDER_SETUP)
+    html = ctx.eval(
+        "renderCard(HeatingControllerHotWaterCard, {entities: ['sensor.kalt', {entity: 'sensor.fehlt'}]})"
+    )
+    assert 'class="chain extra"' in html
+    assert 'data-entity="sensor.kalt"><span class="label">Kaltwasser Zulauf</span><span>12.3 °C<' in html
+    assert "sensor.fehlt" not in html
+    # Heater operation modes: current marked, the others switch.
+    assert 'class="active" data-entity="water_heater.ww">F:heat_pump<' in html
+    assert 'data-heater-mode="off" data-target="water_heater.ww">F:off<' in html
+    assert 'data-heater-mode="performance"' in html
+    html = ctx.eval(
+        "renderCard(HeatingControllerCirculationCard, {entities: [{entity: 'binary_sensor.zapfung', name: 'Zapfung'}]})"
+    )
+    assert ">Zapfung</span><span>F:off<" in html
+    assert ctx.eval("renderCard(HeatingControllerCirculationCard)").count("chain extra") == 1

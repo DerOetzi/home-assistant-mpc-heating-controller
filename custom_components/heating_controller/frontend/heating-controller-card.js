@@ -13,6 +13,8 @@ import { CURVE_CARD_TAG, HeatingControllerCurveCard } from "./curve-card.js";
 import { ROOMS_CARD_TAG, HeatingControllerRoomsCard } from "./rooms-card.js";
 import { FLOW_CARD_TAG, HeatingControllerFlowCard } from "./flow-card.js";
 import { SEASON_CARD_TAG, HeatingControllerSeasonCard } from "./season-card.js";
+import { HOT_WATER_CARD_TAG, HeatingControllerHotWaterCard } from "./hot-water-card.js";
+import { CIRCULATION_CARD_TAG, HeatingControllerCirculationCard } from "./circulation-card.js";
 import { TRANSLATIONS } from "./translations.js";
 
 customElements.define(CARD_TAG, HeatingControllerCard);
@@ -21,6 +23,8 @@ customElements.define(CURVE_CARD_TAG, HeatingControllerCurveCard);
 customElements.define(ROOMS_CARD_TAG, HeatingControllerRoomsCard);
 customElements.define(FLOW_CARD_TAG, HeatingControllerFlowCard);
 customElements.define(SEASON_CARD_TAG, HeatingControllerSeasonCard);
+customElements.define(HOT_WATER_CARD_TAG, HeatingControllerHotWaterCard);
+customElements.define(CIRCULATION_CARD_TAG, HeatingControllerCirculationCard);
 
 window.customCards = window.customCards ?? [];
 window.customCards.push({
@@ -62,6 +66,23 @@ window.customCards.push({
   type: SEASON_CARD_TAG,
   name: TRANSLATIONS.en.season_card_name,
   description: TRANSLATIONS.en.season_card_description,
+  preview: true,
+  documentationURL:
+    "https://github.com/DerOetzi/home-assistant-mpc-heating-controller",
+});
+
+window.customCards.push({
+  type: HOT_WATER_CARD_TAG,
+  name: TRANSLATIONS.en.hw_card_name,
+  description: TRANSLATIONS.en.hw_card_description,
+  preview: true,
+  documentationURL:
+    "https://github.com/DerOetzi/home-assistant-mpc-heating-controller",
+});
+window.customCards.push({
+  type: CIRCULATION_CARD_TAG,
+  name: TRANSLATIONS.en.circ_card_name,
+  description: TRANSLATIONS.en.circ_card_description,
   preview: true,
   documentationURL:
     "https://github.com/DerOetzi/home-assistant-mpc-heating-controller",

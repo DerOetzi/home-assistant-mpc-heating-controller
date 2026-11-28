@@ -255,6 +255,56 @@ type: custom:heating-controller-season-card
 title: Heizsaison   # optional
 ```
 
+## Hot water card
+
+`custom:heating-controller-hot-water-card` belongs to the hot water device. No
+configuration (optional `title:`); entities are found by translation key, the water heater
+and tank sensor through the target sensor's `water_heater_entity` and
+`tank_temperature_entity`.
+
+- **Header:** a *Charging* chip while a charge runs, a warning chip after a failed
+  legionella cycle, *Automatic | Normal | Surplus* for the mode select (the chosen one is
+  marked) and a *Boost* button that toggles the boost switch.
+- **Tank:** tank → target, beside it the phase that sets the target. The tank is green once
+  at the target, yellow while charging; without a tank sensor it is the heater's current
+  temperature. Below: the extra `entities:` as value tiles, the heater's own operation
+  modes (e.g. *Off | Heat pump | Performance*, from its `operation_list`; *Off* asks first),
+  what the heater is set to, the last write and its time, a write error.
+- **Legionella protection** (only with it enabled): state, outlet and return check while a
+  cycle waits, runs or failed, last start and last success. *Start* (asks first) presses
+  *Start legionella protection*; hidden while a cycle runs.
+- **Temperatures** (folded): every phase number with − and +, each step written at once.
+  The number that sets the target now is marked — in the heating season the charge window
+  and night take their heating-season numbers.
+
+```yaml
+type: custom:heating-controller-hot-water-card
+title: Warmwasser   # optional
+entities:           # optional extra values, an id or entity + name
+  - entity: sensor.cold_water_inlet
+    name: Kaltwasser
+```
+
+## Circulation card
+
+`custom:heating-controller-circulation-card` shows the circulation of the hot water device
+(only with it enabled). No configuration (optional `title:`); the pump and loop sensors come
+from the reason sensor's `pump_entity`, `return_entity` and `outlet_entity`.
+
+- **Header:** *Main switch* and *Continuous run* as buttons toggling their switches.
+- The reason sensor's state in a row of its own; below it the pump running or off (green
+  while running), outlet and return
+  temperature (each only when configured), the extra `entities:` (as on the hot water card),
+  and when the pump last switched.
+
+```yaml
+type: custom:heating-controller-circulation-card
+title: Zirkulation   # optional
+entities:            # optional extra values
+  - entity: sensor.circulation_pump_power
+    name: Pumpe
+```
+
 ## Localization
 
 The card follows Home Assistant's own UI language and currently ships English and German;

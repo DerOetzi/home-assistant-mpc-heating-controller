@@ -20,6 +20,7 @@ from ..entity import (
     HotWaterEntity,
 )
 from ..hot_water_device import HotWaterDevice
+from ..hot_water_settings import HotWaterKey
 from .format import iso
 
 
@@ -50,6 +51,9 @@ class HotWaterTargetSensor(HotWaterEntity, SensorEntity):
             "last_written": hw.last_written,
             "last_write": iso(hw.last_write_ts),
             "last_error": hw.last_error,
+            "heating_season": hw.hub.season.heating_on is True,
+            "water_heater_entity": hw.water_heater,
+            "tank_temperature_entity": hw.tank_entity,
         }
 
 
@@ -113,3 +117,12 @@ class CirculationReasonSensor(HotWaterEntity, SensorEntity):
     def native_value(self) -> str | None:
         decision = self._hot_water.circulation_decision
         return None if decision is None else decision.reason.value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        settings = self._hot_water.settings
+        return {
+            "pump_entity": settings.entity(HotWaterKey.PUMP_ENTITY),
+            "return_entity": settings.entity(HotWaterKey.CIRC_RETURN_ENTITY),
+            "outlet_entity": settings.entity(HotWaterKey.CIRC_OUTLET_ENTITY),
+        }

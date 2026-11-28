@@ -290,6 +290,11 @@ with supply, radiator and learning views.
 comes about and the valve feedback.
 `custom:heating-controller-season-card` (no configuration) shows the heating demand of the
 last 24 h, the switch-on/off recommendation and a *Heat | Off* switch for the heat source.
+With a hot water sub-entry, `custom:heating-controller-hot-water-card` shows the tank against
+the target, its phase, mode, boost, the legionella cycle and every phase temperature to set;
+`custom:heating-controller-circulation-card` the circulation pump, its reason and loop
+temperatures with the main switch and continuous run. Neither needs configuration; both
+take extra `entities:` to show.
 
 ## Notes
 

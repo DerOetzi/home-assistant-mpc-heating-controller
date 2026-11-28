@@ -141,6 +141,20 @@ async def test_circulation_starts_pump_when_loop_cold(
     assert hass.states.get("sensor.warmwasser_circulation_reason").state == "cooled"
 
 
+async def test_sensors_name_their_sources(hass: HomeAssistant) -> None:
+    """The cards find heater, tank, pump and loop sensors through these."""
+    await _setup(hass)
+    target = hass.states.get("sensor.warmwasser_hot_water_target").attributes
+    assert target["water_heater_entity"] == HEATER
+    assert target["tank_temperature_entity"] == "sensor.tank"
+    hub = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    assert target["heating_season"] is (hub.season.heating_on is True)
+    reason = hass.states.get("sensor.warmwasser_circulation_reason").attributes
+    assert reason["pump_entity"] == PUMP
+    assert reason["return_entity"] == "sensor.circulation_return"
+    assert reason["outlet_entity"] is None
+
+
 async def test_manual_mode_select(hass: HomeAssistant) -> None:
     await _setup(hass)
     await hass.services.async_call(
