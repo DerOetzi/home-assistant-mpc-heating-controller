@@ -14,7 +14,6 @@ from homeassistant.const import (
     EntityCategory,
     UnitOfPower,
     UnitOfTemperature,
-    UnitOfTime,
 )
 
 from ..const import (
@@ -38,69 +37,57 @@ class _DiagnosticSensor(HeatingControllerEntity, SensorEntity):
 
 
 class SupplySensor(_DiagnosticSensor):
-    """How the flow supplies the room, read from its valves.
+    """How the flow supplies the room, judged on the last hours.
 
-    Same judgement as the flow feedback: valves near fully open with the
-    room short of its target are undersupplied, open enough to hold the flow
-    supplied, further closed oversupplied.
+    From the mean shortfall, the valves' mean opening weighted by radiator,
+    how long they stood saturated and whether the room still rises (see
+    control/supply.py).
     """
 
     _attr_translation_key = "supply"
     _attr_device_class = SensorDeviceClass.ENUM
 
-    def __init__(self, coordinator: HeatingRoomCoordinator) -> None:
+    def __init__(self, coordinator: HeatingRoomCoordinator, hub: HeatingHub) -> None:
         super().__init__(coordinator, "supply")
+        self._hub = hub
         self._attr_options = [supply.value for supply in RoomSupply]
+
+    async def async_added_to_hass(self) -> None:
+        """Also follow the flow device, or the hub without one: they rate the
+        room once a minute, not the room's own updates."""
+        await super().async_added_to_hass()
+        source = self._hub.flow if self._hub.flow is not None else self._hub
+        self.async_on_remove(source.async_add_listener(self._handle_update))
 
     @property
     def native_value(self) -> str:
-        return self._coordinator.supply[0].value
+        return self._coordinator.supply_rating.supply.value
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        _, reason, sample = self._coordinator.supply
-        return {
-            "reason": reason.value if reason is not None else None,
-            "demand_pct": sample.demand_pct if sample is not None else None,
-            "deficit_c": sample.deficit_c if sample is not None else None,
-            "current_flow_temperature_c": self._coordinator.current_flow_temperature_c,
+        rating = self._coordinator.supply_rating
+        metrics = rating.metrics
+        attrs: dict[str, Any] = {
+            "reason": None if rating.reason is None else rating.reason.value,
+            "deficit_c": None,
+            "opening_pct": None,
+            "saturated_pct": None,
+            "trend_k_per_h": None,
+            "coverage_pct": None,
         }
-
-
-class SupplyCountSensor(_DiagnosticSensor):
-    """The flow feedback's count kept on this flow lead room alone, minutes.
-
-    Comparison only, no effect on the flow: at -30 the room alone would
-    have stepped up (would_step_up counts those), at +60 it agrees to a
-    step down.
-    """
-
-    _attr_translation_key = "supply_count"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
-    _attr_suggested_display_precision = 0
-
-    def __init__(self, coordinator: HeatingRoomCoordinator, hub: HeatingHub) -> None:
-        super().__init__(coordinator, "supply_count")
-        self._hub = hub
-
-    async def async_added_to_hass(self) -> None:
-        """Also follow the flow device: it moves the count, not the room."""
-        await super().async_added_to_hass()
-        if self._hub.flow is not None:
-            self.async_on_remove(self._hub.flow.async_add_listener(self._handle_update))
-
-    @property
-    def native_value(self) -> int | None:
-        count = self._hub.flow_feedback.room_count_s(self._coordinator.room_name)
-        return None if count is None else round(count / 60)
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        return {
-            "would_step_up": self._hub.flow_feedback.room_steps_up.get(
-                self._coordinator.room_name, 0
-            )
+        if metrics is not None:
+            attrs |= {
+                "deficit_c": rounded(metrics.deficit_c, 2),
+                "opening_pct": rounded(metrics.opening_pct, 0),
+                "saturated_pct": None
+                if metrics.saturated_share is None
+                else round(metrics.saturated_share * 100),
+                "trend_k_per_h": rounded(metrics.trend_c_per_h, 2),
+                "coverage_pct": round(metrics.coverage * 100),
+            }
+        return attrs | {
+            "current_opening_pct": rounded(self._coordinator.room_opening_pct, 0),
+            "current_flow_temperature_c": self._coordinator.current_flow_temperature_c,
         }
 
 

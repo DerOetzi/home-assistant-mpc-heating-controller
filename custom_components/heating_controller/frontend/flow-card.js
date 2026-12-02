@@ -12,7 +12,7 @@ import { num, fixed, localeOf, isOn, withUnit } from "./format.js";
 import { escapeHtml } from "./curve.js";
 import {
   FLOW_CARD_ROLES,
-  counterPosition,
+  externalChangePending,
   minutesSince,
   minutesUntil,
   resolveIntegration,
@@ -50,24 +50,6 @@ const FLOW_STYLES = `
   .term > span:last-child { white-space: nowrap; }
   .op { flex: none; color: var(--secondary-text-color); font-size: 1.5em; line-height: 1; }
   .note { font-size: 0.85em; color: var(--secondary-text-color); margin-top: 4px; }
-  .bar { position: relative; height: 8px; border-radius: 4px; margin: 18px 0 4px;
-    background: linear-gradient(to right,
-      color-mix(in srgb, var(--info-color, #039be5) 35%, transparent),
-      var(--divider-color) var(--zero),
-      color-mix(in srgb, var(--error-color, #db4437) 35%, transparent)); }
-  .bar .zero { position: absolute; top: -3px; bottom: -3px; width: 1px; left: var(--zero);
-    background: var(--secondary-text-color); }
-  .bar .mark { position: absolute; top: -4px; width: 4px; height: 16px; border-radius: 2px;
-    margin-left: -2px; background: var(--primary-text-color); }
-  .bar .mark span { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
-    font-size: 0.75em; white-space: nowrap; }
-  .bar .lock { position: absolute; top: 0; bottom: 0; border-radius: 4px;
-    background: repeating-linear-gradient(135deg,
-      color-mix(in srgb, var(--card-background-color, #fff) 70%, transparent) 0 3px,
-      transparent 3px 6px); }
-  .scale { display: flex; justify-content: space-between; font-size: 0.75em;
-    color: var(--secondary-text-color); }
-  .scale ha-icon { --mdc-icon-size: 14px; vertical-align: -2px; }
   /* The heading is all capitals: centre on their height, not the line box. */
   .section h3 ha-icon { --mdc-icon-size: 14px; display: inline-flex; transform: translateY(-2px); }
   .facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9em; }
@@ -300,7 +282,7 @@ export class HeatingControllerFlowCard extends HTMLElement {
           : ""
       }</div>`
     );
-    // The valve feedback right under the term it explains.
+    // The feedback right under the term it explains.
     parts.push(this._feedbackSection(roles));
     parts.push(this._control(roles));
     const frozen = attrs.measured_correction_frozen_reason;
@@ -308,7 +290,9 @@ export class HeatingControllerFlowCard extends HTMLElement {
     if (frozen) notes.push(t(hass, "flow_correction_frozen", { reason: t(hass, `flow_correction_${frozen}`) }));
     const write = roles.actuatorTarget?.attributes ?? {};
     if (write.last_error) notes.push(`${t(hass, "flow_write_error")}: ${escapeHtml(write.last_error)}`);
-    if (write.external_change) notes.push(t(hass, "flow_external_change"));
+    if (externalChangePending(write.external_change, write.last_write)) {
+      notes.push(t(hass, "flow_external_change", { ago: this._ago(write.external_change) }));
+    }
     return `<div class="section"><h3>${t(hass, "flow_section_derivation")}</h3>${parts.join("")}${
       notes.length ? `<div class="note">${notes.join(" · ")}</div>` : ""
     }</div>`;
@@ -372,47 +356,31 @@ export class HeatingControllerFlowCard extends HTMLElement {
     const feedback = roles.feedback;
     if (!feedback) return "";
     const attrs = feedback.attributes ?? {};
-    const upAt = attrs.step_up_at_min ?? -30;
-    const downAt = attrs.step_down_at_min ?? (attrs.night ? 90 : 60);
-    const position = counterPosition(attrs.flow_timer_min, upAt, downAt);
-    const zero = counterPosition(0, upAt, downAt);
-    // A step's lock closes its own side of the bar: hatched, with a lock and
-    // the time left instead of where the count would step.
+    const vote = Number(attrs.vote) || 0;
+    const facts = [
+      this._fact(
+        feedback,
+        t(hass, "flow_vote"),
+        t(hass, vote > 0 ? "flow_vote_up" : vote < 0 ? "flow_vote_down" : "flow_vote_hold")
+      ),
+    ];
+    // The flow lead rooms that decide: short, at their limit, with headroom.
+    const rooms = attrs.rooms ?? {};
+    for (const state of ["undersupplied", "at_limit", "oversupplied"]) {
+      const names = rooms[state] ?? [];
+      if (names.length) {
+        facts.push(this._fact(feedback, t(hass, `supply_${state}`), escapeHtml(names.join(", "))));
+      }
+    }
     const locked = Number(attrs.locked_direction) || 0;
-    const lockLeft = minutesUntil(attrs.locked_until, Date.now());
-    const lockText = `<ha-icon icon="mdi:lock"></ha-icon> ${
-      lockLeft === null ? t(hass, "flow_locked") : t(hass, "flow_locked_left", { value: lockLeft })
-    }`;
-    const lockBand =
-      locked > 0
-        ? `<span class="lock" style="left:${zero}%;right:0"></span>`
-        : locked < 0
-          ? `<span class="lock" style="left:0;right:${100 - zero}%"></span>`
-          : "";
-    const bar =
-      position === null
-        ? ""
-        : `<div class="bar" style="--zero:${zero}%">${lockBand}<span class="zero"></span><span class="mark" style="left:${position}%"><span>${this._n(
-            Math.abs(attrs.flow_timer_min),
-            0
-          )} min</span></span></div>
-        <div class="scale"><span>${
-          locked < 0 ? lockText : t(hass, "flow_step_down", { value: Math.abs(downAt) })
-        }</span><span>${locked > 0 ? lockText : t(hass, "flow_step_up", { value: Math.abs(upAt) })}</span></div>`;
-    const facts = [];
-    if (attrs.lead_room) {
-      // The room with the widest open valve, which the count follows.
+    if (locked) {
+      const lockLeft = minutesUntil(attrs.locked_until, Date.now());
       facts.push(
-        `<span data-entity="${escapeHtml(feedback.entity_id)}">${escapeHtml(attrs.lead_room)} ${this._n(
-          attrs.lead_demand_pct,
-          0
-        )} %${
-          attrs.lead_deficit_c == null
-            ? ""
-            : ` · ${t(hass, attrs.lead_deficit_c > 0 ? "flow_deficit_short" : "flow_deficit_over", {
-                value: this._n(Math.abs(attrs.lead_deficit_c), 2),
-              })}`
-        }</span>`
+        this._fact(
+          feedback,
+          t(hass, locked > 0 ? "flow_locked_up" : "flow_locked_down"),
+          lockLeft === null ? t(hass, "flow_locked") : t(hass, "flow_locked_left", { value: lockLeft })
+        )
       );
     }
     if (attrs.frozen) {
@@ -430,38 +398,13 @@ export class HeatingControllerFlowCard extends HTMLElement {
       );
     }
     facts.push(this._fact(feedback, t(hass, "flow_last_change"), this._ago(attrs.last_change)));
-    // Time without a room against it towards the next step back to zero.
-    if (attrs.leak_at_min != null && Number(feedback.state) !== 0) {
-      facts.push(
-        this._fact(
-          feedback,
-          t(hass, "flow_leak"),
-          t(hass, "flow_leak_value", {
-            value: this._n(attrs.leak_min ?? 0, 0),
-            at: this._n(attrs.leak_at_min, 0),
-          })
-        )
-      );
-    }
-    if (attrs.room_variant_up != null) {
-      facts.push(
-        this._fact(
-          feedback,
-          t(hass, "flow_room_variant"),
-          `↑${attrs.room_variant_up} ↓${attrs.room_variant_down ?? 0}`
-        )
-      );
-    }
     const reset = roles.reset
       ? `<button type="button" class="reset" data-press="${escapeHtml(roles.reset.entity_id)}">${t(
           hass,
           "flow_reset"
         )}</button>`
       : "";
-    const night = attrs.night
-      ? ` <ha-icon icon="mdi:weather-night" title="${escapeHtml(t(hass, "flow_night"))}"></ha-icon>`
-      : "";
-    return `<div class="section"><h3>${t(hass, "flow_section_feedback")}${night}</h3>${bar}<div class="facts" style="margin-top:6px">${facts.join("")}</div>${
+    return `<div class="section"><h3>${t(hass, "flow_section_feedback")}</h3><div class="facts">${facts.join("")}</div>${
       reset ? `<div class="row" style="margin-top:6px">${reset}</div>` : ""
     }</div>`;
   }

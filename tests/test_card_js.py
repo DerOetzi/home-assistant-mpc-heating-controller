@@ -427,12 +427,20 @@ def test_managed_header_rows_follow_the_language(ctx) -> None:
 @pytest.mark.parametrize(
     ("status", "attributes", "value", "verdict"),
     [
-        ("undersupplied", "{demand_pct: 100}", "Short · 100 % ⚠", "low"),
-        ("supplied", "{demand_pct: 85}", "At limit · 85 %", "ok"),
-        ("oversupplied", "{demand_pct: 30}", "Headroom · 30 %", "idle"),
+        ("undersupplied", "{opening_pct: 100}", "Undersupplied · 100 % ⚠", "low"),
+        ("at_limit", "{opening_pct: 88}", "At limit · 88 %", "ok"),
+        ("supplied", "{opening_pct: 60}", "Supplied · 60 %", "ok"),
+        ("oversupplied", "{opening_pct: 30}", "Oversupplied · 30 %", "idle"),
+        ("gains", "{opening_pct: 5}", "Gains · 5 %", "idle"),
+        (
+            "radiator_not_heating",
+            "{opening_pct: 95}",
+            "Radiator not heating · 95 % ⚠",
+            "low",
+        ),
         (
             "not_rated",
-            '{reason: "window_open", demand_pct: null}',
+            '{reason: "window_open", opening_pct: null}',
             "Not rated · window open",
             "",
         ),
@@ -441,7 +449,7 @@ def test_managed_header_rows_follow_the_language(ctx) -> None:
 def test_supply_presentation(
     ctx, status: str, attributes: str, value: str, verdict: str
 ) -> None:
-    """Rated: state and valve opening; not rated: state and why."""
+    """Rated: state and mean valve opening; not rated: state and why."""
     result = _json(
         ctx,
         'supplyPresentation({locale: {language: "en"}}, '
@@ -879,7 +887,7 @@ function room(d, name, area, o) {
   add(d, 'heating_automation', 'switch.' + d, 'on', {window_contact_entities: ['binary_sensor.' + d + '_win']});
   S['binary_sensor.' + d + '_win'] = {entity_id: 'binary_sensor.' + d + '_win', state: o.win ? 'on' : 'off', attributes: {}};
   add(d, 'room_temperature', 'sensor.' + d + '_t', o.t);
-  add(d, 'supply', 'sensor.' + d + '_supply', o.supply, {demand_pct: o.dem, reason: o.reason});
+  add(d, 'supply', 'sensor.' + d + '_supply', o.supply, {opening_pct: o.dem, reason: o.reason});
   var valves = {}, targets = {};
   o.valves.forEach(function (v, i) {
     var id = 'climate.' + d + i;
@@ -902,7 +910,7 @@ room('wz', 'Wohnzimmer', 'a1', {mode: 'comfort', t: 21.2, soll: 21.5, supply: 'u
 room('ka', 'Katharina', 'a2', {mode: 'eco', t: 20.8, soll: 21, supply: 'not_rated', reason: 'window_open', dem: 0, gh: 30, h: 33.4, b: 44.2, valves: [20], uas: 'drift', gate: true, win: true, rnh: true});
 add('flow', 'hold_flow_curves', 'sensor.curves', 'ok', {rooms: [{name: 'Wohnzimmer', lead: true}, {name: 'Katharina', lead: false}]});
 add('flow', 'flow_target', 'sensor.soll', 41.3, {source: 'lead', room: 'Wohnzimmer'});
-add('flow', 'flow_feedback', 'sensor.fb', 3, {lead_room: 'Katharina'});
+add('flow', 'flow_feedback', 'sensor.fb', 3, {vote: 1, rooms: {undersupplied: ['Katharina']}});
 var ROOMS_HASS = {
   entities: E, states: S, devices: DEV,
   areas: {a1: {floor_id: 'eg'}, a2: {floor_id: 'og'}},
@@ -975,10 +983,9 @@ function fadd(id, key, state, attributes) {
 fadd('sensor.soll', 'flow_target', 41.5, {source: 'lead', room: 'Rebekka', feedforward_flow_c: 38.5,
   feedback_k: 3.0, threshold_c: 31, measured_correction_k: 0, measured_correction_frozen_reason: 'settling',
   boost_flow_c: null, reason: ''});
-fadd('sensor.fb', 'flow_feedback', 3.0, {flow_timer_min: -22, step_up_at_min: -30, step_down_at_min: 60,
-  lead_room: 'Rebekka', lead_demand_pct: 100, lead_deficit_c: 0.29, locked_direction: 1, night: false,
-  frozen: false, last_change: '2026-11-22T10:41:11+00:00', room_variant_up: 59, room_variant_down: 8,
-  leak_min: 35, leak_at_min: 240});
+fadd('sensor.fb', 'flow_feedback', 3.0, {vote: 1, rooms: {undersupplied: ['Rebekka', 'Duschbad'],
+  at_limit: [], supplied: ['Esszimmer'], oversupplied: ['Dani'], gains: [], radiator_not_heating: [],
+  not_rated: []}, locked_direction: 1, frozen: false, last_change: '2026-11-22T10:41:11+00:00'});
 fadd('sensor.kurve', 'flow_curve', 39.1);
 fadd('sensor.ist', 'flow_actuator_actual', 2);
 fadd('sensor.stell', 'flow_actuator_target', 3, {last_error: null});
@@ -1016,43 +1023,29 @@ def test_flow_card_renders(ctx) -> None:
     )
     ctx.eval("delete " + FS + ".rooms")
     assert "Korrektur pausiert: Wärmeerzeuger stellt ein" in html
-    assert "0.29 K unter Soll" in html
-    # The return to zero shows while the feedback is off zero.
-    assert ">Rückkehr zu 0</span> 35 von 240 min" in html
-    ctx.eval("FLOW_HASS.states['sensor.fb'].state = '0'")
-    assert "Rückkehr zu 0" not in ctx.eval("renderFlow()")
-    ctx.eval("FLOW_HASS.states['sensor.fb'].state = '3'")
-    # The lock up hatches the right side and replaces its step text.
-    assert (
-        '<span class="lock" style="left:' + str(60 / 90 * 100) + '%;right:0">' in html
-    )
-    assert '<ha-icon icon="mdi:lock"></ha-icon> gesperrt</span>' in html
-    assert "Schritt hoch bei" not in html and "mdi:weather-night" not in html
-    # -22 min on a bar from +60 (left) to -30 (right).
-    assert "left:" + str(82 / 90 * 100) + "%" in html
-    # The count and the steps without sign: the bar's side shows the direction.
-    assert "<span>22 min</span>" in html and "Schritt runter bei 60 min" in html
+    # The vote and the lead rooms it rests on, by supply.
+    assert ">Abstimmung</span> hoch<" in html
+    assert ">Unterversorgt</span> Rebekka, Duschbad<" in html
+    assert ">Überversorgt</span> Dani<" in html
+    assert "Am Limit" not in html and "Esszimmer<" not in html
+    assert ">Hoch gesperrt</span> gesperrt<" in html
     FB = "FLOW_HASS.states['sensor.fb'].attributes"
     ctx.eval(
         FB
         + ".locked_direction = -1; "
         + FB
-        + ".night = true; "
+        + ".vote = 0; "
         + FB
         + ".locked_until = new Date(Date.now() + 25 * 60000 - 1000).toISOString()"
     )
     html_down = ctx.eval("renderFlow()")
-    assert '<span class="lock" style="left:0;right:' in html_down
-    assert (
-        "gesperrt noch 25 min" in html_down and "Schritt hoch bei 30 min" in html_down
-    )
-    assert "Schritt runter bei" not in html_down
-    assert 'icon="mdi:weather-night" title="Nachtzeiten"' in html_down
+    assert ">Runter gesperrt</span> gesperrt noch 25 min<" in html_down
+    assert ">Abstimmung</span> halten<" in html_down
     ctx.eval(
         FB
         + ".locked_direction = 1; "
         + FB
-        + ".night = false; delete "
+        + ".vote = 1; delete "
         + FB
         + ".locked_until"
     )
@@ -1086,12 +1079,15 @@ def test_flow_card_renders(ctx) -> None:
     assert "Schalter" not in html and "Heizsaison" not in html
 
 
-def test_flow_card_counter_position(ctx) -> None:
-    assert ctx.eval("counterPosition(0, -30, 60)") == pytest.approx(200 / 3)
-    assert ctx.eval("counterPosition(-99, -30, 60)") == 100
-    assert ctx.eval("counterPosition(99, -30, 90)") == 0
-    assert ctx.eval("counterPosition(null, -30, 60)") is None
-    assert ctx.eval("counterPosition('x', -30, 60)") is None
+def test_external_change_stands_until_the_next_write(ctx) -> None:
+    at = "'2026-11-30T12:11:06+01:00'"
+    assert ctx.eval(f"externalChangePending({at}, {at})") is True
+    assert ctx.eval(f"externalChangePending({at}, '2026-11-30T10:41:06+01:00')") is True
+    assert (
+        ctx.eval(f"externalChangePending({at}, '2026-11-30T12:21:06+01:00')") is False
+    )
+    assert ctx.eval(f"externalChangePending({at}, null)") is True
+    assert ctx.eval("externalChangePending(null, null)") is False
 
 
 _SEASON_RENDER_SETUP = """
@@ -1255,20 +1251,29 @@ def test_hot_water_card_renders(ctx) -> None:
     # Legionella idle: start offered, no outlet/return checks.
     assert 'data-press="button.ww_legio"' in html and "Auslass" not in html
     # Heating season charge window marks its own number; 70 is at max.
-    assert 'class="name active" data-entity="number.ww_heating_window">Ladefenster Heizperiode<' in html
+    assert (
+        'class="name active" data-entity="number.ww_heating_window">Ladefenster Heizperiode<'
+        in html
+    )
     assert 'data-set="number.ww_normal" data-value="39"' in html
     assert 'data-set="number.ww_legionella" data-value="69"' in html
-    assert 'disabled>+<' in html.split('data-entity="number.ww_legionella"')[1]
-    assert 'disabled>' not in html.split('data-entity="number.ww_legionella"')[0]
+    assert "disabled>+<" in html.split('data-entity="number.ww_legionella"')[1]
+    assert "disabled>" not in html.split('data-entity="number.ww_legionella"')[0]
     assert "<details>" in html
 
 
 def test_hot_water_card_legionella_running(ctx) -> None:
     ctx.eval(_FLOW_RENDER_SETUP)
     ctx.eval(_HOT_WATER_RENDER_SETUP)
-    ctx.eval("HS['sensor.ww_legio'].state = 'running'; HS['sensor.ww_legio'].attributes.outlet_ok = true;")
-    ctx.eval("HS['binary_sensor.ww_legio_fail'].state = 'on'; HS['sensor.ww_soll'].attributes.last_error = 'timeout';")
-    ctx.eval("HS['sensor.ww_soll'].attributes.heating_season = false; HS['sensor.ww_phase'].state = 'night';")
+    ctx.eval(
+        "HS['sensor.ww_legio'].state = 'running'; HS['sensor.ww_legio'].attributes.outlet_ok = true;"
+    )
+    ctx.eval(
+        "HS['binary_sensor.ww_legio_fail'].state = 'on'; HS['sensor.ww_soll'].attributes.last_error = 'timeout';"
+    )
+    ctx.eval(
+        "HS['sensor.ww_soll'].attributes.heating_season = false; HS['sensor.ww_phase'].state = 'night';"
+    )
     html = ctx.eval("renderCard(HeatingControllerHotWaterCard)")
     assert "data-press" not in html
     assert 'class="chip warn"' in html
@@ -1308,8 +1313,12 @@ def test_cards_show_empty_without_device(ctx) -> None:
     ctx.eval(_FLOW_RENDER_SETUP)
     ctx.eval(_HOT_WATER_RENDER_SETUP)
     ctx.eval("HW_HASS = {entities: {}, states: {}, locale: {language: 'de'}}")
-    assert "Kein Warmwasser-Gerät" in ctx.eval("renderCard(HeatingControllerHotWaterCard)")
-    assert "Keine Zirkulation" in ctx.eval("renderCard(HeatingControllerCirculationCard)")
+    assert "Kein Warmwasser-Gerät" in ctx.eval(
+        "renderCard(HeatingControllerHotWaterCard)"
+    )
+    assert "Keine Zirkulation" in ctx.eval(
+        "renderCard(HeatingControllerCirculationCard)"
+    )
 
 
 def test_cards_show_extra_entities_and_heater_modes(ctx) -> None:
@@ -1319,7 +1328,10 @@ def test_cards_show_extra_entities_and_heater_modes(ctx) -> None:
         "renderCard(HeatingControllerHotWaterCard, {entities: ['sensor.kalt', {entity: 'sensor.fehlt'}]})"
     )
     assert 'class="chain extra"' in html
-    assert 'data-entity="sensor.kalt"><span class="label">Kaltwasser Zulauf</span><span>12.3 °C<' in html
+    assert (
+        'data-entity="sensor.kalt"><span class="label">Kaltwasser Zulauf</span><span>12.3 °C<'
+        in html
+    )
     assert "sensor.fehlt" not in html
     # Heater operation modes: current marked, the others switch.
     assert 'class="active" data-entity="water_heater.ww">F:heat_pump<' in html
@@ -1329,4 +1341,7 @@ def test_cards_show_extra_entities_and_heater_modes(ctx) -> None:
         "renderCard(HeatingControllerCirculationCard, {entities: [{entity: 'binary_sensor.zapfung', name: 'Zapfung'}]})"
     )
     assert ">Zapfung</span><span>F:off<" in html
-    assert ctx.eval("renderCard(HeatingControllerCirculationCard)").count("chain extra") == 1
+    assert (
+        ctx.eval("renderCard(HeatingControllerCirculationCard)").count("chain extra")
+        == 1
+    )

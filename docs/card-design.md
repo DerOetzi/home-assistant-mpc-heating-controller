@@ -109,15 +109,18 @@ override they fall back to a generic "On"/"Off".
 
 ## Supply
 
-This row shows whether the flow reaches this room, read from its valves the same way the
-flow feedback reads them (`sensor.<room>_supply`):
+This row shows how the flow served this room over the last 5 hours
+(`sensor.<room>_supply`, see the guide), with the room's mean valve opening:
 
 | Shown value | Meaning |
 |---|---|
-| "Undersupplied · 100 % ⚠" | Valves (nearly) fully open and the room below its target — the flow is too low. |
-| "Supplied · 85 %" | Valves open enough to keep the flow from going down. |
-| "Oversupplied · 30 %" | Valves well closed, or open only with the room above its target — the flow could be lower. |
-| "Not rated · reason" | The valves say nothing about the flow right now: window open, frost protection, no heat (heat pump off, below its threshold, hot water), radiator not heating, boost, or valve opening unknown. |
+| "Undersupplied · 96 % ⚠" | Short on average, valves saturated, not rising — the flow is too low. |
+| "At limit · 88 %" | Valves high on average — no reserve for a lower flow. |
+| "Supplied · 70 %" | Neither. |
+| "Oversupplied · 30 %" | Valves low, room at target — the flow could be lower. |
+| "Gains · 10 %" | Well above target: sun, people, cooking. |
+| "Radiator not heating · 95 % ⚠" | The radiator check finds a radiator not heating. |
+| "Not rated · reason" | Window open, frost protection, no heat, catching up, boost, opening or room sensor unknown, or too little data in the window. |
 
 The percentage is the room's highest valve opening.
 
@@ -147,8 +150,7 @@ plots flow temperature over outdoor temperature:
   rooms or the rooms shown over its whole range: the straight line through both ends,
   both raised by the largest deficit in between, rounded up to whole degrees.
   Below, the tightest point of both curves against the recommendation: the smallest
-  reserve inside the curve's range, red when negative. Then the valve feedback in K
-  with the lead demand and its room.
+  reserve inside the curve's range, red when negative. Then the feedback in K.
 
 Tap or hover the chart to read every value at one outdoor temperature; a dotted line
 marks the current one. The trial curve and the visible rooms are kept in the browser.
@@ -172,11 +174,11 @@ rooms follow `rooms:` (device ids or names), then the integration's own order. T
 between three views; the last one picked is kept in the browser.
 
 - **Supply:** mode icon (a dot marks a flow lead room), actual and target temperature,
-  supply judgement with lead demand (tooltip: hint or reason), hold flow with gate (dimmed
+  supply judgement with mean opening (tooltip: hint or reason), hold flow with gate (dimmed
   while the gate is closed, highlighted for the room that sets the flow), hold flow and
   boost flow ("–" while no boost is needed). Behind the room name (in every view) a
   thermometer marks the lead room that sets the flow right now ("Lead room") and an arrow
-  the room the valve feedback follows ("Feedback"), captioned where the card has room. The supply
+  the rooms the feedback's vote rests on ("Feedback": undersupplied ones while it votes up, oversupplied ones while it votes down), captioned where the card has room. The supply
   chips share one width.
 - **Radiators:** actual temperature, TRV target, valve opening per TRV (labelled by what
   differs in their names), window state, a warning while a radiator doesn't heat.
@@ -213,10 +215,9 @@ translation key.
   charge, fallback) and why it holds; below that the lead rooms, the one that sets the
   flow in bold (or the boost room).
 - **Calculation:** feedforward + feedback = lead target, beside a boost. Right below, the
-  **feedback**: a bar from the step down (left, blue) to the step up (right, red; the night's
-  times at night, then a moon beside the heading) with the count. A step's lock hatches
-  its own side of the bar and shows a lock with the time left in place of the step. Then
-  the room with the widest open valve and its deficit, freeze and catch-up, the last change, the time towards the next step back to zero (while the feedback is off zero, against its 4 h or at night 6 h), the would-be steps per room, and a
+  **feedback**: the lead rooms' vote (up, down, hold), the rooms undersupplied, at their
+  limit and oversupplied, a running lock with its direction and time left, freeze and
+  catch-up, the last change, and a
   reset button (asks first). Under **control**: curve + measured correction = base (what the
   heat source gives without offset), target − base = need, rounded up to the offset. The
   offset is green when the heat source has it, else yellow with the actual offset in its

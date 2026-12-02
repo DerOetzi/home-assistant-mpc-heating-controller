@@ -11,6 +11,8 @@ from heating_controller.const import (
     HUB_VERSION,
     SUBENTRY_TYPE_FLOW,
     SUBENTRY_TYPE_ROOM,
+    RoomSupply,
+    SupplyReason,
 )
 from heating_controller.control.flow import FALLBACK_GRACE_S
 from homeassistant import config_entries
@@ -258,7 +260,7 @@ async def test_curve_recommendation_from_the_lead_rooms_hold_flow(
     assert float(cold.state) > float(warm.state) > 0
 
     recommendation = hass.states.get("sensor.vorlauf_heating_curve_recommendation_cold")
-    # Without valve feedback yet: the hold flow itself.
+    # Without feedback yet: the hold flow itself.
     assert recommendation.attributes["feedback_k"] == 0.0
     assert float(recommendation.state) == pytest.approx(float(cold.state), abs=0.06)
     assert recommendation.attributes["room"] == "Wohnzimmer"
@@ -293,10 +295,24 @@ async def test_feedback_frozen_while_not_writing(
     assert state.state == "0.0"
     assert state.attributes["frozen"] is True
     assert state.attributes["frozen_reason"] == "write_off"
-    assert state.attributes["step_up_at_min"] == -30
-    assert state.attributes["step_down_at_min"] == (
-        90 if state.attributes["night"] else 60
-    )
+    assert state.attributes["vote"] == 0
+    assert set(state.attributes["rooms"]) == {s.value for s in RoomSupply}
+
+
+async def test_flow_device_rates_the_rooms_each_minute(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass)
+    hub = _hub(hass)
+    room = next(iter(hub.rooms.values()))
+    before = room.supply_rating
+    await _tick(hass, freezer)
+
+    # Rated even while the feedback is frozen: the room still says how the
+    # flow that runs supplies it. The test room reports no opening.
+    assert room.supply_rating is not before
+    assert room.supply_rating.reason == SupplyReason.DEMAND_UNKNOWN
+    assert "supply_windows" in hub._export()
 
 
 async def test_feedback_frozen_below_the_threshold(

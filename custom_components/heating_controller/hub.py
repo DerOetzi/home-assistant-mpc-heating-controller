@@ -27,6 +27,7 @@ from .const import (
     CONF_FLOW_THRESHOLD,
     CONF_FLOW_THRESHOLD_ENTITY,
     CONF_HEAT_SOURCE_CLIMATE_ENTITY,
+    CONF_LEAD_FLOW,
     CONF_MAX_FLOW_GAP_MIN,
     CONF_MAX_WRITES_PER_DAY,
     CONF_OPAQUE_SURFACES,
@@ -43,10 +44,12 @@ from .const import (
     DEFAULT_RATE_LIMIT_RESERVE,
     DEFAULT_ROOF_TILT_DEG,
     RoofOrientation,
+    SupplyReason,
 )
 from .control.flow_correction import FlowCorrection
 from .control.flow_feedback import FlowFeedback
 from .control.hot_water import FlowChargeDetector
+from .control.supply import RoomRating
 from .control.write_budget import WriteBudget, WritePriority
 from .coordinator import HeatingRoomCoordinator
 from .flow_device import FlowDevice
@@ -110,6 +113,7 @@ class HeatingHub(Observable):
             self.request_write,
         )
         self.flow_feedback = FlowFeedback()
+        self._stored_supply_windows: dict[str, Any] = {}
         self.flow_correction = FlowCorrection()
         self.charge_detector = FlowChargeDetector()
         # Nothing computes or writes before the inputs are there.
@@ -128,6 +132,9 @@ class HeatingHub(Observable):
     def add_room(self, coordinator: HeatingRoomCoordinator) -> None:
         self.rooms[coordinator.room_id] = coordinator
         coordinator.house = self
+        coordinator.supply_window.restore(
+            self._stored_supply_windows.get(coordinator.room_id), time.time()
+        )
         self._unsub.append(coordinator.async_add_listener(self._notify_listeners))
 
     def used_surfaces(self) -> list[SurfaceGeometry]:
@@ -155,6 +162,8 @@ class HeatingHub(Observable):
         self.write_budget.restore(stored.get("write_budget", {}))
         self.season.demand.restore(stored.get("heating_season", {}))
         self.flow_feedback.restore(stored.get("flow_feedback", {}))
+        # The rooms join after the hub is set up; each takes its window then.
+        self._stored_supply_windows = stored.get("supply_windows") or {}
         self.flow_correction.restore(stored.get("flow_correction", {}))
         surfaces = self.used_surfaces()
         if surfaces:
@@ -226,6 +235,10 @@ class HeatingHub(Observable):
             "write_budget": self.write_budget.export(),
             "heating_season": self.season.demand.export(),
             "flow_feedback": self.flow_feedback.export(),
+            "supply_windows": {
+                room_id: room.supply_window.export()
+                for room_id, room in self.rooms.items()
+            },
             "flow_correction": self.flow_correction.export(),
         }
 
@@ -249,6 +262,12 @@ class HeatingHub(Observable):
             self.hass.async_create_task(self.hot_water.async_evaluate())
         if self.flow is not None:
             self.hass.async_create_task(self.flow.async_evaluate())
+        else:
+            # Without a flow device nothing votes; the rooms still show how
+            # they are supplied.
+            self.update_supply(
+                now_ts, SupplyReason.NO_HEAT if self.hot_water_charging else None
+            )
 
     # --- Flow control ------------------------------------------------------
 
@@ -271,12 +290,25 @@ class HeatingHub(Observable):
             self.flow.numbers["curve_outdoor_warm"],
         )
 
-    def rooms_catching_up(self) -> bool:
-        """The rooms catch up after a pause of the room heating."""
-        return self.flow_feedback.catching_up(time.time())
+    def update_supply(
+        self, now_ts: float, pause: SupplyReason | None
+    ) -> list[RoomRating]:
+        """Count this minute into every room's supply; the flow lead rooms'
+        ratings, which vote on the flow.
+
+        The trend only counts since the last step of the feedback: from then
+        on the rooms answer the new flow.
+        """
+        since = self.flow_feedback.last_step_ts
+        return [
+            rating
+            for room in self.rooms.values()
+            if (rating := room.update_supply(now_ts, pause, since))
+            and room.data.get(CONF_LEAD_FLOW)
+        ]
 
     def reset_flow_feedback(self) -> None:
-        """Drop the valve feedback to zero, e.g. after a change of its rules."""
+        """Drop the feedback to zero, e.g. after a change of its rules."""
         self.flow_feedback.reset(time.time())
         self._store.async_delay_save(self._export, HUB_SAVE_DELAY_S)
 

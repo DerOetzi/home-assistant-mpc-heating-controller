@@ -103,7 +103,8 @@ async def test_supply_sensor_states_and_reason(hass: HomeAssistant) -> None:
     # The test room has no valve position: nothing to judge.
     assert supply.state == RoomSupply.NOT_RATED
     assert supply.attributes["reason"] == SupplyReason.DEMAND_UNKNOWN
-    assert supply.attributes["demand_pct"] is None
+    assert supply.attributes["opening_pct"] is None
+    assert supply.attributes["current_opening_pct"] is None
 
 
 async def test_ua_learning_status_sensor_exposes_the_heat_balance(

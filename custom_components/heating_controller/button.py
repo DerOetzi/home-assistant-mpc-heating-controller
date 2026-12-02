@@ -44,7 +44,7 @@ async def async_setup_entry(
 
 
 class FlowFeedbackResetButton(FlowEntity, ButtonEntity):
-    """Set the valve feedback back to zero."""
+    """Set the feedback back to zero."""
 
     _attr_translation_key = "flow_feedback_reset"
     _attr_entity_category = EntityCategory.CONFIG

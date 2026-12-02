@@ -558,6 +558,11 @@ class HeatEmitterModel:
     def flow_search_max_c(self) -> float:
         return self._flow_search_max_c
 
+    @property
+    def design_powers_w(self) -> list[float]:
+        """Per radiator: its output at the design system temperatures."""
+        return [emitter.design_reference_power_w for emitter in self._emitters]
+
     @staticmethod
     def round_up_flow_temperature_c(flow_temperature_c: float) -> float:
         return (

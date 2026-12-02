@@ -3,7 +3,7 @@
 The heat source either follows its own weather-compensated curve with an
 offset (Daikin "leaving water offset") or takes a fixed flow setpoint. In
 both cases the target is the flow the flow lead rooms need to hold their
-setpoint (feedforward) plus the valve feedback, raised for a room that
+setpoint (feedforward) plus the feedback, raised for a room that
 recovers after a mode change and around a planned hot-water charge, and
 never below the lowest flow the heat source usefully delivers. In offset
 mode the offset is computed against the curve plus the measured correction
@@ -14,7 +14,7 @@ decides what to write and when; the caller writes and reports back.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from .write_budget import WritePriority
@@ -196,6 +196,22 @@ class FlowController:
         return FeedbackBounds(cfg.threshold_c, max(cfg.threshold_c, upper))
 
     def decide(
+        self, inputs: FlowInputs, curve: HeatingCurve, now_ts: float
+    ) -> FlowDecision:
+        decision = self._decide(inputs, curve, now_ts)
+        if inputs.actual is None and decision.write is not None:
+            # Without the actuator's value the write does not reach it, and
+            # the value coming back later would look like a change by someone
+            # else.
+            return replace(
+                decision,
+                write=None,
+                priority=WritePriority.NORMAL,
+                reason="actuator_missing",
+            )
+        return decision
+
+    def _decide(
         self, inputs: FlowInputs, curve: HeatingCurve, now_ts: float
     ) -> FlowDecision:
         if inputs.heating_on is False:

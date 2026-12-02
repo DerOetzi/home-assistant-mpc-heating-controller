@@ -149,6 +149,34 @@ def test_external_change_restarts_hold() -> None:
     assert decision.reason == "hold"
 
 
+def test_no_write_without_the_actuator_value() -> None:
+    controller = FlowController(_config(), T0 - 3600)
+    decision = controller.decide(_inputs(actual=None), CURVE, T0)
+
+    assert decision.value == -3.0
+    assert decision.write is None
+    assert decision.reason == "actuator_missing"
+
+
+def test_cloud_outage_is_no_external_change() -> None:
+    # The cloud drops the actuator together with the outdoor value: the
+    # fallback must not go out, and the old value coming back is ours.
+    controller = FlowController(_config(), T0 - 3600)
+    controller.written(5.0, 6.0, T0 - 1800)
+    controller.observe_actual(5.0, T0 - 1200)
+    controller.observe_actual(None, T0)
+    ts = _enter_fallback(controller, outdoor_c=None, actual=None)
+    fallback = controller.decide(_inputs(outdoor_c=None, actual=None), CURVE, ts)
+    assert fallback.source is FlowSource.FALLBACK
+    assert fallback.write is None
+
+    controller.observe_actual(5.0, ts + 300)
+    assert controller.external_change_ts is None
+    back = controller.decide(_inputs(actual=5.0), CURVE, ts + 300)
+    assert back.write == -3.0
+    assert back.priority == WritePriority.REQUIRED
+
+
 def _enter_fallback(controller: FlowController, **overrides) -> float:
     """Missing values from T0 until the grace has passed; returns that time."""
     controller.decide(_inputs(**overrides), CURVE, T0)

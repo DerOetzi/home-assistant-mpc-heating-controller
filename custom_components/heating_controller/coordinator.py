@@ -49,7 +49,13 @@ from .const import (
     RoomSupply,
     SupplyReason,
 )
-from .control.flow_feedback import DemandSample, holds, wants_more
+from .control.supply import (
+    RoomRating,
+    SupplyWindow,
+    TrvOpening,
+    rate_room,
+    room_opening_pct,
+)
 from .controller.mpc.controller import (
     RoomMpcController,
 )
@@ -183,6 +189,12 @@ class HeatingRoomCoordinator(Observable):
         # and write on half-updated state.
         self._recompute_lock = asyncio.Lock()
         self._night = NightWindow(hass)
+        # How the flow supplied the room over the last hours; the hub feeds
+        # it once a minute and keeps it across restarts.
+        self.supply_window = SupplyWindow()
+        self.supply_rating = RoomRating(
+            self.room_name, RoomSupply.NOT_RATED, None, SupplyReason.INSUFFICIENT_DATA
+        )
         self._state_handlers = self._build_state_handlers()
 
     def _set_initial_comfort(self) -> None:
@@ -692,61 +704,60 @@ class HeatingRoomCoordinator(Observable):
         return result.recovery_flow_temperature_c
 
     @property
-    def feedback_sample(self) -> DemandSample | None:
-        """The room's valve demand for the flow feedback; None if not usable.
+    def room_opening_pct(self) -> float | None:
+        """The room's valve opening: its TRVs weighted by their radiators.
 
-        Left out: an open window, frost protection, a radiator that does not
-        heat, a running boost, and a TRV whose opening is unknown.
+        None while one TRV's opening is unknown.
         """
-        return self._demand_sample()[0]
-
-    @property
-    def supply(self) -> tuple[RoomSupply, SupplyReason | None, DemandSample | None]:
-        """How the flow supplies the room, judged like the feedback does.
-
-        Without heat at the valves (heat pump off, below the threshold, hot
-        water) they stand open for nothing: not rated. Right after such a
-        pause the room catches up on what cooled off: not rated either.
-        """
-        sample, reason = self._demand_sample()
-        if reason is None and (not self.trv_active or self.mpc.hot_water_charging):
-            reason = SupplyReason.NO_HEAT
-        if reason is None and self.house.rooms_catching_up():
-            reason = SupplyReason.CATCH_UP
-        if sample is None or reason is not None:
-            return RoomSupply.NOT_RATED, reason, sample
-        if wants_more(sample):
-            return RoomSupply.UNDERSUPPLIED, None, sample
-        if holds(sample):
-            return RoomSupply.SUPPLIED, None, sample
-        return RoomSupply.OVERSUPPLIED, None, sample
-
-    def _demand_sample(self) -> tuple[DemandSample | None, SupplyReason | None]:
-        if self.state.is_window_open:
-            return None, SupplyReason.WINDOW_OPEN
-        if self.current_heat_mode is HeatMode.FROST_PROTECTION:
-            return None, SupplyReason.FROST_PROTECTION
-        if self.radiators_not_heating:
-            return None, SupplyReason.RADIATOR_NOT_HEATING
-        if self.flow_boost_active:
-            return None, SupplyReason.BOOST
-        demands = [
-            self._trv_demand_pct(index)
-            for index, entity_id in enumerate(self._valve_position_entities)
-            if entity_id
-        ]
-        known = [demand for demand in demands if demand is not None]
-        if not known or len(known) < len(demands):
-            return None, SupplyReason.DEMAND_UNKNOWN
-        # Only the room sensor says how far the room is short: the TRVs sit at
-        # the radiator and read warm while it heats. Without a fresh reading
-        # the deficit is unknown and the opening alone decides.
-        target_c = self.flow_boost.settled_target_c
-        room_c = self._room_sensor_temperature_c()
-        deficit_c = (
-            None if target_c is None or room_c is None else round(target_c - room_c, 2)
+        powers = self.mpc.radiator_design_powers_w
+        return room_opening_pct(
+            [
+                TrvOpening(self._trv_demand_pct(index), powers[index])
+                for index, entity_id in enumerate(self._valve_position_entities)
+                if entity_id
+            ]
         )
-        return DemandSample(self.room_name, max(known), deficit_c), None
+
+    def update_supply(
+        self,
+        now_ts: float,
+        pause: SupplyReason | None,
+        trend_since_ts: float | None,
+    ) -> RoomRating:
+        """Count this minute into the supply window and rate the room.
+
+        A minute without heat at the valves, while the room catches up after
+        such a pause, with an open window, in frost protection or a boost,
+        or without opening or room sensor counts as unseen.
+        """
+        reason = pause or self._supply_exclusion()
+        opening = None if reason is not None else self.room_opening_pct
+        room_c = None if reason is not None else self._room_sensor_temperature_c()
+        target_c = self.flow_boost.settled_target_c
+        deficit_c = None if room_c is None or target_c is None else target_c - room_c
+        self.supply_window.add(now_ts, opening, deficit_c, room_c)
+        if reason is None and opening is None:
+            reason = SupplyReason.DEMAND_UNKNOWN
+        elif reason is None and deficit_c is None:
+            reason = SupplyReason.ROOM_SENSOR_UNKNOWN
+        self.supply_rating = rate_room(
+            self.room_name,
+            self.supply_window.metrics(now_ts, trend_since_ts),
+            excluded=reason,
+            radiator_not_heating=bool(self.radiators_not_heating),
+        )
+        return self.supply_rating
+
+    def _supply_exclusion(self) -> SupplyReason | None:
+        if self.state.is_window_open:
+            return SupplyReason.WINDOW_OPEN
+        if self.current_heat_mode is HeatMode.FROST_PROTECTION:
+            return SupplyReason.FROST_PROTECTION
+        if not self.trv_active or self.mpc.hot_water_charging:
+            return SupplyReason.NO_HEAT
+        if self.flow_boost_active:
+            return SupplyReason.BOOST
+        return None
 
     def _room_sensor_temperature_c(self) -> float | None:
         """The room sensor's reading; None without one or while it is stale."""

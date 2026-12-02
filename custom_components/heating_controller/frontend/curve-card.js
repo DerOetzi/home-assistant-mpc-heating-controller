@@ -190,8 +190,6 @@ export class HeatingControllerCurveCard extends HTMLElement {
       numbers,
       feedback: Number(sensor.attributes.feedback_k ?? 0),
       outdoorNow: sensor.attributes.outdoor_temperature_c,
-      leadDemand: sensor.attributes.lead_demand_pct,
-      leadRoom: sensor.attributes.lead_room,
     };
   }
 
@@ -525,8 +523,6 @@ export class HeatingControllerCurveCard extends HTMLElement {
         : "";
     const feedback = `<div>${t(hass, "curve_feedback", {
       feedback: `${data.feedback > 0 ? "+" : ""}${num(data.feedback, 1, locale)}`,
-      demand: Number.isFinite(data.leadDemand) ? num(data.leadDemand, 0, locale) : "–",
-      room: escapeHtml(data.leadRoom ?? "–"),
     })}</div>`;
     this.shadowRoot.querySelector(".summary").innerHTML =
       line(t(hass, "curve_experiment"), tight) + line(t(hass, "curve_source"), sourceTight) + feedback;

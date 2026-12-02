@@ -453,18 +453,15 @@
       }
     },
     "sensor": {
-      "supply_count": {
-        "name": "Supply count",
-        "state_attributes": {
-          "would_step_up": { "name": "Would have stepped up" }
-        }
-      },
       "supply": {
         "name": "Supply",
         "state": {
-          "undersupplied": "Short",
-          "supplied": "At limit",
-          "oversupplied": "Headroom",
+          "undersupplied": "Undersupplied",
+          "at_limit": "At limit",
+          "supplied": "Supplied",
+          "oversupplied": "Oversupplied",
+          "gains": "Gains",
+          "radiator_not_heating": "Radiator not heating",
           "not_rated": "Not rated"
         },
         "state_attributes": {
@@ -474,12 +471,19 @@
               "window_open": "Window open",
               "frost_protection": "Frost protection",
               "no_heat": "No heat",
-              "radiator_not_heating": "Radiator not heating",
               "boost": "Boost",
               "demand_unknown": "Valve opening unknown",
-              "catch_up": "Catching up after a pause"
+              "room_sensor_unknown": "Room sensor unknown",
+              "catch_up": "Catching up after a pause",
+              "insufficient_data": "Too little data"
             }
-          }
+          },
+          "deficit_c": { "name": "Mean shortfall" },
+          "opening_pct": { "name": "Mean valve opening" },
+          "saturated_pct": { "name": "Time saturated" },
+          "trend_k_per_h": { "name": "Room trend" },
+          "coverage_pct": { "name": "Data coverage" },
+          "current_opening_pct": { "name": "Valve opening now" }
         }
       },
       "boost_flow_temperature": {

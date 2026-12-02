@@ -194,6 +194,11 @@ class RoomMpcController:
         return [monitor.not_heating for monitor in self._radiator_monitors]
 
     @property
+    def radiator_design_powers_w(self) -> list[float]:
+        """Per TRV: its radiator's output at the design system temperatures."""
+        return self._emitter_model.design_powers_w
+
+    @property
     def design_flow_temperature_c(self) -> float:
         """The radiators' design flow, the top of every flow search."""
         return self._emitter_model.flow_search_max_c

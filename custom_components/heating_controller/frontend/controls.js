@@ -237,30 +237,34 @@ export const ecoStepper = (stateObj, { hass, effectiveValue, setNumber }) => {
   return box;
 };
 
-// The supply sensor judges the room on its valves, like the flow feedback.
+// The supply sensor judges the room on the last hours, like the flow feedback.
 const SUPPLY_VERDICTS = {
   undersupplied: "low",
+  radiator_not_heating: "low",
+  at_limit: "ok",
   supplied: "ok",
   oversupplied: "idle",
+  gains: "idle",
   not_rated: "",
 };
+const SUPPLY_WARN = new Set(["undersupplied", "radiator_not_heating"]);
 
 // Returns { value, verdict, hint } for the supply row; the caller renders it
-// with the same row builder the detail sensors use. Rated: state and highest
+// with the same row builder the detail sensors use. Rated: state and mean
 // valve opening; not rated: state and why.
 export const supplyPresentation = (hass, stateObj) => {
   const status = stateObj.state;
   if (!(status in SUPPLY_VERDICTS)) {
     return { value: status ?? "", verdict: "" };
   }
-  const { reason, demand_pct: demand } = stateObj.attributes;
+  const { reason, opening_pct: opening } = stateObj.attributes;
   let value = t(hass, `supply_${status}`);
   if (status === "not_rated") {
     if (reason) value += ` · ${t(hass, `supply_reason_${reason}`)}`;
-  } else if (demand !== null && demand !== undefined) {
-    value += ` · ${num(demand, 0, localeOf(hass))} %`;
+  } else if (opening !== null && opening !== undefined) {
+    value += ` · ${num(opening, 0, localeOf(hass))} %`;
   }
-  if (status === "undersupplied") value += " ⚠";
+  if (SUPPLY_WARN.has(status)) value += " ⚠";
   return {
     value,
     verdict: SUPPLY_VERDICTS[status],

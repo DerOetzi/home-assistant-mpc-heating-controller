@@ -186,11 +186,14 @@ class HeatMode(StrEnum):
 
 
 class RoomSupply(StrEnum):
-    """How the flow supplies a room, judged on its valves like the feedback."""
+    """How the flow supplies a room, judged on what the room does over hours."""
 
     UNDERSUPPLIED = "undersupplied"
+    AT_LIMIT = "at_limit"
     SUPPLIED = "supplied"
     OVERSUPPLIED = "oversupplied"
+    GAINS = "gains"
+    RADIATOR_NOT_HEATING = "radiator_not_heating"
     NOT_RATED = "not_rated"
 
 
@@ -200,10 +203,11 @@ class SupplyReason(StrEnum):
     WINDOW_OPEN = "window_open"
     FROST_PROTECTION = "frost_protection"
     NO_HEAT = "no_heat"
-    RADIATOR_NOT_HEATING = "radiator_not_heating"
     BOOST = "boost"
     DEMAND_UNKNOWN = "demand_unknown"
+    ROOM_SENSOR_UNKNOWN = "room_sensor_unknown"
     CATCH_UP = "catch_up"
+    INSUFFICIENT_DATA = "insufficient_data"
 
 
 class HeatEmitterType(StrEnum):

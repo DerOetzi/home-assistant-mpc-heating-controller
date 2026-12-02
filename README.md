@@ -49,13 +49,13 @@ purpose-built Lovelace card operates it.
   `_boost_flow_temperature` carries the recovery flow while the room recovers after its
   setpoint went up, 0 otherwise. Hold and recovery flow use the same design spread as the
   valve power the factors are learned from. See [docs/mpc-guide.md](docs/mpc-guide.md).
-- **Supply per room** — `sensor.<room>_supply` judges the flow on the room's valves, the
-  same way the flow feedback does: short (valves fully open, room below target), at limit
-  (valves at least 90 % open, room at most at target: the room needs the current flow),
-  headroom (valves below that or room above target:
-  the room would get by on less), or not rated with a
-  reason (window open, frost protection, no heat, catching up after a hot-water charge or
-  defrost, radiator not heating, boost, valve opening unknown).
+- **Supply per room** — `sensor.<room>_supply` judges over the last 5 hours how the flow
+  serves the room, by its result rather than by the TRVs' momentary output: undersupplied
+  (short on average, valves saturated most of the time, not rising), at limit (valves high
+  on average: no reserve), supplied, oversupplied (valves low, room at target), gains (well
+  above target), radiator not heating, or not rated with a reason (window open, frost
+  protection, no heat, catching up, boost, opening or room sensor unknown, too little data).
+  The flow lead rooms vote on the flow feedback from it.
 - **TRV setpoints** — each TRV regulates the room with its own PI. The room hands it the
   active mode's target through `climate.set_temperature` and the room sensor's reading as
   external temperature (more often for a radiator marked covered), switches its
@@ -161,7 +161,7 @@ against curve plus offset), so a heat source that lands off its curve still gets
 *Actuator target* but writes nothing until switched on. See
 [Flow control](docs/mpc-guide.md#flow-control). *Heating curve recommendation cold* /
 *warm* report the curve points the flow lead rooms need (hold flow at comfort with the
-learned heat-loss factor, plus the valve feedback *Flow feedback*); each room reports its own as *Hold flow
+learned heat-loss factor, plus the feedback *Flow feedback*); each room reports its own as *Hold flow
 temperature at curve cold/warm end*. See
 [Setting the heating curve](docs/mpc-guide.md#setting-the-heating-curve).
 
@@ -287,7 +287,7 @@ try a different curve before setting it on the heat source.
 `custom:heating-controller-rooms-card` needs no configuration: it lists every room by floor
 with supply, radiator and learning views.
 `custom:heating-controller-flow-card` (no configuration either) shows how the flow target
-comes about and the valve feedback.
+comes about and the lead rooms' vote on the feedback.
 `custom:heating-controller-season-card` (no configuration) shows the heating demand of the
 last 24 h, the switch-on/off recommendation and a *Heat | Off* switch for the heat source.
 With a hot water sub-entry, `custom:heating-controller-hot-water-card` shows the tank against

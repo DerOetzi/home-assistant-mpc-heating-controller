@@ -20,9 +20,9 @@ from homeassistant.util import dt as dt_util
 from ..const import (
     CONF_LEAD_FLOW,
     CurveEnd,
+    RoomSupply,
 )
 from ..control.flow import ActuatorMode
-from ..control.flow_feedback import UP_AFTER_S
 from ..entity import (
     FlowEntity,
 )
@@ -115,7 +115,7 @@ class FlowTargetSensor(_FlowTemperatureSensor):
 
 
 class FlowFeedbackSensor(FlowEntity, SensorEntity):
-    """The valve feedback added to the feedforward flow."""
+    """The flow lead rooms' feedback added to the feedforward flow."""
 
     _attr_translation_key = "flow_feedback"
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -132,32 +132,26 @@ class FlowFeedbackSensor(FlowEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         feedback = self._flow.hub.flow_feedback
-        lead = feedback.lead
+        now_ts = time.time()
         last = feedback.last_change_ts
-        catching_up = feedback.catching_up(time.time())
+        catching_up = feedback.catching_up(now_ts)
+        rooms: dict[str, list[str]] = {supply.value: [] for supply in RoomSupply}
+        for rating in feedback.ratings:
+            rooms[rating.supply.value].append(rating.room)
         return {
-            "lead_demand_pct": None if lead is None else lead.demand_pct,
-            "lead_room": None if lead is None else lead.room,
-            "lead_deficit_c": None if lead is None else lead.deficit_c,
+            "vote": feedback.vote,
+            "rooms": rooms,
             "feedforward_flow_c": self._flow.hub.leads.feedforward_flow.value_c,
             "frozen": feedback.frozen is not None,
             "frozen_reason": None if feedback.frozen is None else str(feedback.frozen),
-            "flow_timer_min": round(feedback.count_s / 60),
-            "step_up_at_min": -round(UP_AFTER_S / 60),
-            "step_down_at_min": round(feedback.down_after_s / 60),
-            "night": feedback.night,
-            "locked_direction": feedback.locked_sign(time.time()),
-            "locked_until": iso(feedback.locked_until_ts(time.time())),
+            "locked_direction": feedback.locked_sign(now_ts),
+            "locked_until": iso(feedback.locked_until_ts(now_ts)),
             "catch_up_until": (
                 dt_util.utc_from_timestamp(feedback.catch_up_until_ts).isoformat()
                 if catching_up and feedback.catch_up_until_ts is not None
                 else None
             ),
             "catch_up_reason": str(feedback.catch_up_reason) if catching_up else None,
-            "leak_min": round(feedback.leak_s / 60),
-            "leak_at_min": round(feedback.leak_after_s / 60),
-            "room_variant_up": feedback.variant_up,
-            "room_variant_down": feedback.variant_down,
             "last_change": None
             if last is None
             else dt_util.utc_from_timestamp(last).isoformat(),
@@ -167,7 +161,7 @@ class FlowFeedbackSensor(FlowEntity, SensorEntity):
 class FlowCurveRecommendationSensor(_FlowTemperatureSensor):
     """Curve point the flow lead rooms need: hold flow at comfort plus feedback.
 
-    Learned UA, no gains; the valve feedback stands for what the model
+    Learned UA, no gains; the feedback stands for what the model
     misses. Compare with the curve number of the same end.
     """
 
@@ -246,13 +240,9 @@ class FlowHoldCurvesSensor(_FlowTemperatureSensor):
         cold = math.floor(numbers["curve_outdoor_cold"]) - self._EXTEND_K
         warm = math.ceil(numbers["curve_outdoor_warm"]) + self._EXTEND_K
         outdoor_values = [float(value) for value in range(cold, warm + 1)]
-        feedback = self._flow.hub.flow_feedback
-        lead = feedback.lead
         return {
             "outdoor_temperature_c": self._flow.hub.outdoor_temperature_c,
-            "feedback_k": feedback.feedback_k,
-            "lead_demand_pct": None if lead is None else lead.demand_pct,
-            "lead_room": None if lead is None else lead.room,
+            "feedback_k": self._flow.hub.flow_feedback.feedback_k,
             "outdoor_c": outdoor_values,
             "rooms": self._flow.hub.leads.hold_flow_curves(outdoor_values),
         }

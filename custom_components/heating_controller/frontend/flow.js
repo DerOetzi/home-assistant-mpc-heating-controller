@@ -1,5 +1,5 @@
-// DOM-free logic of the flow card: which entities it shows and how the
-// feedback count maps onto its bar.
+// DOM-free logic of the flow card: which entities it shows and when an
+// external change still stands.
 
 import { DOMAIN } from "./const.js";
 
@@ -16,15 +16,13 @@ export const FLOW_CARD_ROLES = {
   heat_source_reachable: "reachable",
 };
 
-// Where the count sits on a bar from the step down (left, positive) to the
-// step up (right, negative): 0..100.
-export const counterPosition = (timerMin, upAtMin, downAtMin) => {
-  const up = Math.abs(Number(upAtMin));
-  const down = Math.abs(Number(downAtMin));
-  const value = Number(timerMin);
-  if (timerMin == null || !(up > 0) || !(down > 0) || !Number.isFinite(value)) return null;
-  const clamped = Math.max(-up, Math.min(down, value));
-  return ((down - clamped) / (up + down)) * 100;
+// An external change matters until the controller writes again: the
+// change restarts the hold and stands until then.
+export const externalChangePending = (externalIso, lastWriteIso) => {
+  const changed = Date.parse(externalIso ?? "");
+  if (!Number.isFinite(changed)) return false;
+  const written = Date.parse(lastWriteIso ?? "");
+  return !Number.isFinite(written) || changed >= written;
 };
 
 // Minutes since an ISO time, or null.

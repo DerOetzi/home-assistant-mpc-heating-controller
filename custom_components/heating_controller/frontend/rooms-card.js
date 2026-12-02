@@ -15,6 +15,7 @@ import { escapeHtml } from "./curve.js";
 import {
   ROOM_TABLE_ROLES,
   ROOM_VIEWS,
+  feedbackRooms,
   groupRooms,
   integrationEntity,
   learningJudgement,
@@ -66,10 +67,11 @@ const ROOMS_STYLES = `
   .flow-room { font-weight: 600; color: var(--primary-color); }
   .chip { display: block; text-align: center; padding: 1px 8px; white-space: nowrap;
     border-radius: 10px; font-size: 0.85em; color: var(--text-primary-color, #fff); }
-  .chip.undersupplied { background: var(--error-color, #db4437); }
+  .chip.undersupplied, .chip.radiator_not_heating { background: var(--error-color, #db4437); }
+  .chip.at_limit { background: var(--warning-color, #ffa600); }
   .chip.supplied { background: var(--success-color, #43a047); }
   .chip.oversupplied { background: var(--info-color, #039be5); }
-  .chip.not_rated { background: var(--disabled-color, #9e9e9e); }
+  .chip.gains, .chip.not_rated { background: var(--disabled-color, #9e9e9e); }
   .valves { display: inline-flex; gap: 10px; justify-content: flex-end; }
   .valve { display: inline-grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 4.2em;
     text-align: left; }
@@ -231,7 +233,7 @@ export class HeatingControllerRoomsCard extends HTMLElement {
     const context = {
       leads,
       flowRoom: target?.attributes?.source === "lead" ? target.attributes.room : null,
-      feedbackRoom: feedback?.attributes?.lead_room ?? null,
+      feedbackRooms: feedbackRooms(feedback),
     };
     const groups = groupRooms(hass, roomDeviceIds(hass), this._config.rooms, integrationOrder);
     const columns = ROOM_COLUMNS[view];
@@ -343,7 +345,7 @@ export class HeatingControllerRoomsCard extends HTMLElement {
     const icon = MODE_ICONS[mode] ?? "mdi:radiator";
     const color = MODE_COLORS[mode] ?? "var(--state-icon-color)";
     const lead = context.leads.has(room.name);
-    const feedback = context.feedbackRoom === room.name;
+    const feedback = context.feedbackRooms.has(room.name);
     const flowRoom = context.flowRoom === room.name;
     const marker = (icon, label) =>
       `<span class="marker"><ha-icon icon="${icon}"></ha-icon><span class="label">${t(
@@ -386,13 +388,22 @@ export class HeatingControllerRoomsCard extends HTMLElement {
     const locale = localeOf(hass);
     const supply = roles.supply;
     const state = supply?.state;
-    const known = ["undersupplied", "supplied", "oversupplied", "not_rated"].includes(state);
+    const known = [
+      "undersupplied",
+      "at_limit",
+      "supplied",
+      "oversupplied",
+      "gains",
+      "radiator_not_heating",
+      "not_rated",
+    ].includes(state);
     const reason = supply?.attributes?.reason;
-    const demand = supply?.attributes?.demand_pct;
+    const opening = supply?.attributes?.opening_pct;
     let chip = "–";
     let title = "";
     if (known) {
-      const percent = Number.isFinite(Number(demand)) && demand !== null ? ` ${num(demand, 0, locale)} %` : "";
+      const percent =
+        Number.isFinite(Number(opening)) && opening !== null ? ` ${num(opening, 0, locale)} %` : "";
       const label = state === "not_rated" ? "–" : `${t(hass, `supply_${state}`)}${percent}`;
       chip = `<span class="chip ${state}">${label}</span>`;
       title =

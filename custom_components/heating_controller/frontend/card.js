@@ -437,7 +437,7 @@ export class HeatingControllerCard extends HTMLElement {
       roles.eco && this._effectiveValue(roles.eco),
       roles.supply?.state,
       supply.reason,
-      supply.demand_pct,
+      supply.opening_pct,
     ].join("|");
   }
 

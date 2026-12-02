@@ -15,9 +15,6 @@ class House(Protocol):
     def room_hot_water_charge(self) -> tuple[bool, bool]:
         """Whether a hot water charge runs, and whether that signal decides."""
 
-    def rooms_catching_up(self) -> bool:
-        """The rooms catch up after a pause of the room heating."""
-
 
 class DetachedHouse:
     """A room on its own: no flow device, no hot water signal."""
@@ -30,6 +27,3 @@ class DetachedHouse:
 
     def room_hot_water_charge(self) -> tuple[bool, bool]:
         return False, False
-
-    def rooms_catching_up(self) -> bool:
-        return False

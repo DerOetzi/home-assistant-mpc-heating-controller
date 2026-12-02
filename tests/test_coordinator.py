@@ -19,7 +19,6 @@ from heating_controller.coordinator import (
 )
 from heating_controller.profiles import StatusMatch, TrvBinding
 from heating_controller.room.heat_availability import FLOW_DIP_TOLERANCE_S
-from heating_controller.room.house import DetachedHouse
 from heating_controller.room.learning_inputs import FLOW_TEMPERATURE_MAX_GAP_S
 from homeassistant.const import (
     SUN_EVENT_SUNRISE,
@@ -492,7 +491,11 @@ async def test_min_flow_reports_normal_mode_demand_while_forced_frost(
         coordinator.base_temperature_c == ENTRY_DATA["frost_protection_temperature_c"]
     )
     assert coordinator.trv_active is False
-    assert coordinator.supply[:2] == (RoomSupply.NOT_RATED, SupplyReason.WINDOW_OPEN)
+    rating = coordinator.update_supply(time.time(), None, None)
+    assert (rating.supply, rating.reason) == (
+        RoomSupply.NOT_RATED,
+        SupplyReason.WINDOW_OPEN,
+    )
 
     coordinator.async_unload()
 
@@ -1623,8 +1626,8 @@ async def test_flow_boost_after_a_mode_jump_until_the_room_is_close(
     assert recovery_c > 0
     assert coordinator.flow_boost_temperature_c == recovery_c
     # A recovering room says nothing about the flow.
-    assert coordinator.feedback_sample is None
-    assert coordinator.supply[:2] == (RoomSupply.NOT_RATED, SupplyReason.BOOST)
+    rating = coordinator.update_supply(time.time(), None, None)
+    assert (rating.supply, rating.reason) == (RoomSupply.NOT_RATED, SupplyReason.BOOST)
 
     target_c = coordinator.normal_target_temperature_c
     for room_c in (19.0, 19.5, 20.0, 20.5, target_c - 0.1):
@@ -1655,7 +1658,16 @@ async def test_flow_boost_ends_after_the_recovery_horizon(
     coordinator.async_unload()
 
 
-async def test_feedback_sample_from_valve_and_room_sensor(
+def _fill_supply(coordinator, hours: float = 5.0):
+    """Count the room's supply once a minute over hours; the last rating."""
+    start = time.time()
+    rating = None
+    for minute in range(int(hours * 60) + 1):
+        rating = coordinator.update_supply(start + minute * 60, None, None)
+    return rating
+
+
+async def test_supply_window_counts_valve_and_room_sensor(
     hass: HomeAssistant, freezer
 ) -> None:
     _seed_entities(hass)
@@ -1663,31 +1675,33 @@ async def test_feedback_sample_from_valve_and_room_sensor(
     coordinator = await _setup_coordinator(hass, trvs=[_trv_with_valve()])
     await _poll(hass, freezer, 5)
 
-    sample = coordinator.feedback_sample
-    assert sample.room == "Wohnzimmer"
-    assert sample.demand_pct == 95.0
-    assert sample.deficit_c == pytest.approx(
+    assert coordinator.room_opening_pct == 95.0
+    metrics = _fill_supply(coordinator).metrics
+    assert metrics.opening_pct == pytest.approx(95.0)
+    assert metrics.deficit_c == pytest.approx(
         coordinator.normal_target_temperature_c - 18.5, abs=0.01
     )
+    assert metrics.coverage == pytest.approx(1.0, abs=0.01)
 
     # An open window takes the room out.
     hass.states.async_set("binary_sensor.fenster_wohnzimmer", "on")
     await _poll(hass, freezer, 1)
-    assert coordinator.feedback_sample is None
+    rating = coordinator.update_supply(time.time() + 6 * 3600, None, None)
+    assert rating.reason is SupplyReason.WINDOW_OPEN
 
     coordinator.async_unload()
 
 
-async def test_feedback_sample_has_no_deficit_while_the_room_sensor_is_stale(
-    hass: HomeAssistant, freezer
-) -> None:
+async def test_supply_needs_a_fresh_room_sensor(hass: HomeAssistant, freezer) -> None:
     from heating_controller.controller.mpc.sensors import ROOM_SENSOR_MAX_AGE_S
 
     _seed_entities(hass)
     hass.states.async_set(VALVE_ENTITY, "98")
     coordinator = await _setup_coordinator(hass, trvs=[_trv_with_valve()])
     await _poll(hass, freezer, 5)
-    assert coordinator.feedback_sample.deficit_c is not None
+    assert coordinator.update_supply(time.time(), None, None).reason is not (
+        SupplyReason.ROOM_SENSOR_UNKNOWN
+    )
 
     # The room sensor goes quiet; the TRV keeps reporting, warm at the
     # radiator. Its reading must not stand in for the room.
@@ -1699,22 +1713,23 @@ async def test_feedback_sample_has_no_deficit_while_the_room_sensor_is_stale(
         await _poll(hass, freezer, 10)
 
     assert coordinator.last_result.input.room_sensor_fallback
-    sample = coordinator.feedback_sample
-    assert sample.demand_pct == 98.0
-    assert sample.deficit_c is None
-    # Saturated: judged on the opening alone.
-    assert coordinator.supply[0] is RoomSupply.UNDERSUPPLIED
+    rating = coordinator.update_supply(time.time(), None, None)
+    assert (rating.supply, rating.reason) == (
+        RoomSupply.NOT_RATED,
+        SupplyReason.ROOM_SENSOR_UNKNOWN,
+    )
 
     coordinator.async_unload()
 
 
-async def test_feedback_sample_needs_a_known_demand(hass: HomeAssistant) -> None:
+async def test_supply_needs_a_known_opening(hass: HomeAssistant) -> None:
     _seed_entities(hass)
     coordinator = await _setup_coordinator(hass)
 
     # No valve position configured: nothing to judge the flow by.
-    assert coordinator.feedback_sample is None
-    assert coordinator.supply[:2] == (
+    assert coordinator.room_opening_pct is None
+    rating = coordinator.update_supply(time.time(), None, None)
+    assert (rating.supply, rating.reason) == (
         RoomSupply.NOT_RATED,
         SupplyReason.DEMAND_UNKNOWN,
     )
@@ -1725,16 +1740,17 @@ async def test_feedback_sample_needs_a_known_demand(hass: HomeAssistant) -> None
 @pytest.mark.parametrize(
     ("valve_pct", "room_c", "expected"),
     [
+        # Saturated, short and flat for hours.
         ("100", "18.5", RoomSupply.UNDERSUPPLIED),
-        ("92", "22.0", RoomSupply.SUPPLIED),
-        # Open, but below ninety: not at the limit.
-        ("85", "22.0", RoomSupply.OVERSUPPLIED),
-        # Open, but well above the target: the TRV's own reading, not the flow.
-        ("95", "22.5", RoomSupply.OVERSUPPLIED),
+        # Open wide at the target: no reserve.
+        ("92", "22.0", RoomSupply.AT_LIMIT),
+        ("70", "22.0", RoomSupply.SUPPLIED),
         ("30", "22.0", RoomSupply.OVERSUPPLIED),
+        # Well above the target: gains, not the flow.
+        ("10", "22.8", RoomSupply.GAINS),
     ],
 )
-async def test_supply_judged_on_the_valves_like_the_feedback(
+async def test_supply_judged_on_the_last_hours(
     hass: HomeAssistant, freezer, valve_pct, room_c, expected
 ) -> None:
     _seed_entities(hass)
@@ -1744,10 +1760,10 @@ async def test_supply_judged_on_the_valves_like_the_feedback(
     await _poll(hass, freezer, 5)
 
     assert coordinator.trv_active is True
-    supply, reason, sample = coordinator.supply
-    assert supply is expected
-    assert reason is None
-    assert sample.demand_pct == float(valve_pct)
+    assert coordinator.normal_target_temperature_c == 22.0
+    rating = _fill_supply(coordinator)
+    assert (rating.supply, rating.reason) == (expected, None)
+    assert coordinator.supply_rating is rating
 
     coordinator.async_unload()
 
@@ -1760,35 +1776,31 @@ async def test_supply_not_rated_without_heat_at_the_valves(
     coordinator = await _setup_coordinator(hass, trvs=[_trv_with_valve()])
     await _poll(hass, freezer, 5)
 
-    supply, reason, sample = coordinator.supply
-    assert (supply, reason) == (RoomSupply.NOT_RATED, SupplyReason.NO_HEAT)
-    # The opening is still reported.
-    assert sample.demand_pct == 100.0
+    rating = _fill_supply(coordinator)
+    assert (rating.supply, rating.reason) == (
+        RoomSupply.NOT_RATED,
+        SupplyReason.NO_HEAT,
+    )
+    # Those minutes count as unseen.
+    assert rating.metrics.coverage == 0
 
     coordinator.async_unload()
 
 
-class _CatchingUpHouse(DetachedHouse):
-    catching_up = True
-
-    def rooms_catching_up(self) -> bool:
-        return self.catching_up
-
-
-async def test_supply_not_rated_while_catching_up_after_a_pause(
-    hass: HomeAssistant, freezer
-) -> None:
+async def test_supply_not_rated_in_a_house_pause(hass: HomeAssistant, freezer) -> None:
     _seed_entities(hass)
     hass.states.async_set(VALVE_ENTITY, "100")
     coordinator = await _setup_coordinator(hass, trvs=[_trv_with_valve()])
     await _poll(hass, freezer, 5)
-    house = _CatchingUpHouse()
-    coordinator.house = house
+    rating = _fill_supply(coordinator)
+    assert rating.supply is RoomSupply.UNDERSUPPLIED
 
-    assert coordinator.supply[:2] == (RoomSupply.NOT_RATED, SupplyReason.CATCH_UP)
-
-    house.catching_up = False
-    assert coordinator.supply[:2] == (RoomSupply.UNDERSUPPLIED, None)
+    later = time.time() + 6 * 3600
+    paused = coordinator.update_supply(later, SupplyReason.CATCH_UP, None)
+    assert (paused.supply, paused.reason) == (
+        RoomSupply.NOT_RATED,
+        SupplyReason.CATCH_UP,
+    )
 
     coordinator.async_unload()
 

@@ -32,7 +32,6 @@ from .control.flow import (
 from .control.flow_correction import SETTLE_S, CorrectionFreeze
 from .control.flow_feedback import FeedbackFreeze, TargetLimit
 from .listeners import Observable
-from .night import NightWindow
 from .state_reader import attribute_float, available_state, state_float
 
 if TYPE_CHECKING:
@@ -80,7 +79,6 @@ class FlowDevice(Observable):
         # The last decision wanted a new value that did not go out.
         self._unwritten = False
         self._context = Context()
-        self._night = NightWindow(hass)
 
     # --- Settings ----------------------------------------------------------
 
@@ -181,14 +179,9 @@ class FlowDevice(Observable):
         bounds = self.controller.bounds(inputs, self.curve)
         limit = _target_limit(inputs, bounds)
         freeze = self._freeze_reason(inputs, bounds is None)
-        feedback.update(
-            hub.leads.feedback_samples(),
-            self._step,
-            freeze,
-            now_ts,
-            limit=limit,
-            night=self._night.is_night(now_ts),
-        )
+        feedback.track_freeze(freeze, now_ts)
+        ratings = hub.update_supply(now_ts, feedback.supply_pause(now_ts))
+        feedback.update(ratings, self._step, now_ts, limit=limit)
         if self.mode is ActuatorMode.OFFSET:
             correction.update(
                 hub.measured_flow_c,

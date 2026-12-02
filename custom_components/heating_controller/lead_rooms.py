@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from .const import CONF_LEAD_FLOW, CONF_LEAD_HEATING_LIMIT, CurveEnd
-from .control.flow_feedback import DemandSample
 from .coordinator import HeatingRoomCoordinator
 
 # Like the min/max helpers the lead figures replace.
@@ -77,15 +76,6 @@ class LeadRooms:
         return self._lead(
             CONF_LEAD_FLOW, lambda room: room.hold_flow_at_curve_end_c(end)
         )
-
-    def feedback_samples(self) -> list[DemandSample]:
-        """Valve demand of the flow lead rooms the feedback may use."""
-        return [
-            sample
-            for room in self._rooms.values()
-            if room.data.get(CONF_LEAD_FLOW)
-            and (sample := room.feedback_sample) is not None
-        ]
 
     def hold_flow_curves(self, outdoor_values: list[float]) -> list[dict[str, Any]]:
         """Each room's comfort hold flow over the outdoor values, for the card.

@@ -8,7 +8,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import (
-    CONF_LEAD_FLOW,
     CurveEnd,
 )
 from .coordinator import HeatingRoomCoordinator
@@ -59,7 +58,6 @@ from .sensor_entities.room import (
     MeasuredHeatingPowerSensor,
     RadiatorHeatingPowerSensor,
     RoomTemperatureSensor,
-    SupplyCountSensor,
     SupplySensor,
     UaFactorSensor,
     UaLearningStatusSensor,
@@ -129,10 +127,8 @@ def _hot_water_sensors(hot_water: HotWaterDevice) -> list[SensorEntity]:
 def _room_sensors(
     coordinator: HeatingRoomCoordinator, hub: HeatingHub
 ) -> list[SensorEntity]:
-    sensors: list[SensorEntity] = [SupplySensor(coordinator)]
-    if coordinator.data.get(CONF_LEAD_FLOW):
-        sensors.append(SupplyCountSensor(coordinator, hub))
-    sensors += [
+    sensors: list[SensorEntity] = [
+        SupplySensor(coordinator, hub),
         BoostFlowTemperatureSensor(coordinator),
         HoldFlowTemperatureSensor(coordinator),
         GatedHoldFlowTemperatureSensor(coordinator),

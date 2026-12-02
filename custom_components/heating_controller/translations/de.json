@@ -453,18 +453,15 @@
       }
     },
     "sensor": {
-      "supply_count": {
-        "name": "Versorgung Zähler",
-        "state_attributes": {
-          "would_step_up": { "name": "Hätte hochgeschaltet" }
-        }
-      },
       "supply": {
         "name": "Versorgung",
         "state": {
           "undersupplied": "unterversorgt",
+          "at_limit": "am Limit",
           "supplied": "versorgt",
           "oversupplied": "überversorgt",
+          "gains": "Fremdwärme",
+          "radiator_not_heating": "Heizkörper heizt nicht",
           "not_rated": "nicht bewertet"
         },
         "state_attributes": {
@@ -474,12 +471,19 @@
               "window_open": "Fenster offen",
               "frost_protection": "Frostschutz",
               "no_heat": "Keine Wärme",
-              "radiator_not_heating": "Heizkörper heizt nicht",
               "boost": "Boost",
               "demand_unknown": "Ventilöffnung unbekannt",
-              "catch_up": "Nachholen nach Pause"
+              "room_sensor_unknown": "Raumsensor unbekannt",
+              "catch_up": "Nachholen nach Pause",
+              "insufficient_data": "Zu wenig Daten"
             }
-          }
+          },
+          "deficit_c": { "name": "Mittlere Unterschreitung" },
+          "opening_pct": { "name": "Mittlere Ventilöffnung" },
+          "saturated_pct": { "name": "Zeit gesättigt" },
+          "trend_k_per_h": { "name": "Raumtrend" },
+          "coverage_pct": { "name": "Datenabdeckung" },
+          "current_opening_pct": { "name": "Ventilöffnung jetzt" }
         }
       },
       "boost_flow_temperature": {

@@ -319,7 +319,7 @@ heat this room's actual radiators can put out at your real system's flow/return
 temperatures — this sets the ceiling on what the model can ever ask the room's own radiators
 for, independent of how well-calibrated the thermal model itself is.
 
-If a room's supply (shown on its card) frequently reads as "Short ⚠" while the
+If a room's supply (shown on its card) frequently reads as "Undersupplied ⚠" while the
 flow control sits at its upper limit, its radiators are likely genuinely
 undersized for the room relative to what was entered — worth revisiting the design heat
 load / radiator dimensions for that room, or expecting that room to be the one that sets
@@ -503,7 +503,7 @@ The room sensor is stricter, because its reading goes to the TRVs: its age count
 last report (`last_reported`), and after 150 minutes without one it is stale. A battery
 sensor that hangs stays available with its last value; the room then falls back to the TRVs'
 own temperatures (`room_sensor_fallback`) and sends them no room temperature any more.
-The flow feedback and the supply then take the room's deficit as unknown: the TRVs sit at
+The supply then counts those minutes as unseen (`room_sensor_unknown`): the TRVs sit at
 the radiator and read warm while it heats. A
 sensor with a constant reading reports about once an hour, so one lost report is covered.
 A sensor that reports only on a change (some Zigbee sensors with 0.1 K steps) can stay
@@ -592,7 +592,7 @@ values.
 ## Multiple rooms sharing one heat source
 
 Each room independently reports the flow it needs to hold its setpoint, and its supply
-judged on its valves (see the card's "Supply" row). If your heat source's flow temperature
+judged over the last hours (see the card's "Supply" row). If your heat source's flow temperature
 is shared across several rooms, the room asking for the highest flow temperature at any
 moment is the one actually determining what the shared source needs to deliver — worth
 keeping in mind when tuning any individual room's design values.
@@ -615,24 +615,39 @@ rooms in their surplus buffer).
 
 ### Supply per room
 
-`sensor.<room>_supply` judges the flow on the room's valves with the same rules as the
-flow feedback: **short** (`undersupplied`) when the feedback would step up for this room
-(highest valve ≥ 98 % and the room at least 0.2 K short, or > 90 % and at least 0.3 K
-short), **at limit** (`supplied`) when it holds the flow (≥ 90 % and at most at its
-target; deficits rounded to 0.1 K as for the feedback), **headroom** (`oversupplied`) otherwise: this room would get by on less
-flow. The flow follows the neediest lead room, so headroom is the usual state of most
-rooms, not a fault. It is **not rated** while the valves say nothing about the
-flow; the `reason` attribute names why: window open, frost protection, no heat (heat
-source off, flow below the threshold, hot-water charge), catching up after such a pause
-(see *catch-up* under flow control), radiator not heating, boost, or
-a valve opening that is unknown. Attributes `demand_pct` and `deficit_c` show what was
-judged. Unlike the feedback it covers every room, lead room or not.
+`sensor.<room>_supply` judges how the flow serves the room by what the room does, not by
+the TRVs' momentary opening (that is the output of the TRV's own controller: it swings with
+its limit cycle, a second TRV can leave the first to carry the room alone, a throttled valve
+or air keeps it wide open). Every minute adds to a window of the last **5 hours** (longer
+than a TRV cycle), kept in 5-minute buckets and stored with the hub: a restart leaves a gap,
+not an empty window. A minute counts only with heat at the valves, the room's opening and a
+fresh room sensor.
 
-`sensor.<room>_supply_count` (flow lead rooms only, minutes) runs the feedback's count on
-this room alone, for comparison; it has no effect on the flow. Same rules, capped at +60;
-at −30 the room alone would have stepped up (attribute `would_step_up` counts those, kept
-across restarts) and its count starts over. A real step or a reset starts every room count
-over, a freeze drops what they have towards up, a room without a usable sample waits.
+- **Opening** of the room: the mean of its TRVs' openings, weighted by their radiators'
+  design output at the reference temperatures, so a large radiator with reserve counts for
+  more than a small one at its stop.
+- **Deficit**: mode setpoint (settled target) minus room sensor, averaged over the window.
+- **Saturated share**: the share of the window with the opening at 90 % or more.
+- **Trend**: a line through the room temperature over the last 90 minutes (at least ⅔ of
+  them seen), only since the flow feedback's last step: after a step the room answers the
+  new flow.
+
+States, in this order:
+
+| State | When |
+|---|---|
+| `not_rated` | excluded right now (`reason`: window open, frost protection, no heat — heat source off, below the threshold, hot-water charge —, catching up after such a pause, boost, opening or room sensor unknown) or less than ⅔ of the window seen (`insufficient_data`) |
+| `radiator_not_heating` | the radiator check finds a radiator not heating |
+| `undersupplied` | ≥ 0.2 K short on average, saturated ≥ 70 % of the time, and not rising (trend known and below 0.1 K/h): the flow is too low. A room that rises catches up on its own. |
+| `at_limit` | opening ≥ 85 % on average: the flow holds the room, no reserve for less |
+| `gains` | more than 0.5 K above target on average (sun, people, cooking): says nothing about the flow |
+| `oversupplied` | opening ≤ 50 % on average and at most 0.1 K short: the flow could be lower |
+| `supplied` | anything else |
+
+Oversupplied is the usual state of most rooms, not a fault. Attributes: `reason`,
+`deficit_c`, `opening_pct`, `saturated_pct`, `trend_k_per_h`, `coverage_pct` (window
+means), `current_opening_pct`, `current_flow_temperature_c`. It covers every room, lead room
+or not; only the flow lead rooms vote (see *Flow control*).
 
 ### Heating season
 
@@ -666,59 +681,29 @@ works out:
 
 - **Feedforward** = highest ungated hold flow of the flow lead rooms (what the learned
   model says they need at their setpoint).
-- **Feedback** `feedback_k` (*Flow feedback*, K): what the valves say the model misses.
-  The lead demand is the highest valve opening among the flow lead rooms, leaving out
-  rooms with an open window, in frost protection, with a radiator that does not heat,
-  in a flow boost or with an unknown opening.
-  - **Count**, one per minute of what the valves say:
-    - a room **wants more**: down. It wants more when it is above 90 % open and more
-      than 0.2 K below its target (mode setpoint against the room sensor), or at 98 % or
-      more and more than 0.1 K below it (or its room value is unknown); 0.1 K short is
-      still the TRV's own control band. The deficit is compared rounded half up to
-      0.1 K, the room sensors' resolution: 0.14 K short counts as 0.1, 0.15 K as 0.2. The room value is the room sensor only; while it is
-      stale the TRVs' reading does not stand in, the deficit is unknown.
-    - else a room **holds** the flow (90 % or more open, rounded at most at its
-      target): back towards 0. A room rounded 0.1 K or more above its target does not hold:
-      its valve is open on the TRV's own reading, more flow would not help it; nor does one
-      below 90 %, which still has valve to spare.
-    - else a room below 80 % open and at its target (rounded at most 0.1 K above
-      it and less than 0.1 K below): up. A room 0.1 K or more short with its valve shut does not count
-      down: an exposed TRV on its own, warmer reading closes while the room is
-      still short.
-    - else (only rooms above their target: cooking, sun; or short with the valve
-      shut): the count stays.
-    - A room that wants more counts the faster the further it is short: its rounded
-      deficit over 0.2 K, at least 1× and at most 3× (0.4 K short: twice as fast).
-    - At −30 minutes one actuator step **up**, at +60 minutes (at night +90) one step
-      **down**; then the count starts at 0. After a step the count stays at 0 on that
-      step's side for a lock (radiators and rooms answer over hours); the other direction
-      stays open. Lock up 60 minutes, down 90; at night up 45, down 120 — a room short at
-      night cools further until the morning, a step down at night has little use. Night
-      is the heat-loss learner's: two hours after sunset until sunrise; the current time
-      decides. A short want after a long surplus only takes minutes off, a
-      long surplus first has to be worked off before a step up. Without any usable room
-      the count waits. It starts at 0 after a restart.
-  - **Return to zero**: a count ratchets — one room wanting more steps up, one room holding
-    blocks every step down, and a TRV that keeps its valve open for reasons of its own does
-    either. So after 4 hours (at night 6) without any room wanting more, a positive value
-    takes one step down; a negative one takes one step up after as long without a room
-    that says the flow can drop. A room wanting more (or, below 0, one saying lower)
-    pauses that time, any step starts it over; a freeze stops it. A room really short pulls
-    the value back up through the count. Not stored: it starts at 0 after a restart.
+- **Feedback** `feedback_k` (*Flow feedback*, K): what the rooms' supply says the model
+  misses. The flow lead rooms rated `undersupplied`, `at_limit`, `supplied` or
+  `oversupplied` vote (gains, radiator not heating and not rated stay out):
+  - **up** (+1) when two are undersupplied, or one is undersupplied and at least 0.5 K short
+    on average;
+  - else **hold** while one is undersupplied or at its limit;
+  - else **down** (−1) when at least half of the rated ones are oversupplied;
+  - else hold.
+  - Each vote that holds moves `feedback_k` by one actuator step. After a step its own
+    direction rests (up 2 hours, down 3), the other stays open: the rooms answer a step
+    only over hours, a wrong step must stay correctable. There is no drift back to zero:
+    the value stays while the rooms are supplied.
   - Limited to ±3 K. No step that the target limits would cut off anyway.
-  - **Frozen** (no step, no counting, what the count has towards up is dropped: after a
-    hot-water charge or defrost the valves first catch up on the pause) while *Write
-    flow* is off, the heat source does not heat or is unreachable, a hot-water charge
-    runs, the measured flow is below the threshold (defrost), the lead flow is missing
-    (fallback), a flow boost runs, or the last wanted value has not gone out (budget,
-    hold time). The value survives restarts.
-  - **Catch-up**: when a pause of the room heating ends (hot-water charge or defrost,
-    one after the other counting as one pause), the rooms catch up on what cooled off.
-    For as long as the pause lasted, at most 60 minutes, a room that wants more does not
-    count down; a room that holds still brings the count back to 0, low demand still
-    counts up. The supply of every room is *not rated* (`catch_up`) meanwhile. Not
-    stored: a restart ends it. *Reset flow feedback* ends it too.
-  - Button *Reset flow feedback* (flow device, config) sets it and the count to 0.
+  - **Frozen** (no step) while *Write flow* is off, the heat source does not heat or is
+    unreachable, a hot-water charge runs, the measured flow is below the threshold
+    (defrost), the lead flow is missing (fallback), a flow boost runs, or the last wanted
+    value has not gone out (budget, hold time). The value and the lock survive restarts.
+  - **Catch-up**: when a pause of the room heating ends (hot-water charge or defrost, one
+    after the other counting as one pause), the rooms catch up on what cooled off. For as
+    long as the pause lasted, at most 60 minutes, no step is taken and those minutes, like
+    the pause itself, do not count into any room's supply window (`catch_up`). Not stored:
+    a restart ends it. *Reset flow feedback* ends it too.
+  - Button *Reset flow feedback* (flow device, config) sets it to 0 and drops the lock.
 - **Target flow** = feedforward + feedback, at most feedforward + 6 K, the curve plus the
   highest offset (setpoint mode: the highest setpoint) and the radiators' design flow.
   A **flow boost** (a lead room recovering after its mode setpoint went up) raises it to
@@ -728,19 +713,10 @@ works out:
   `fallback`; further attributes `feedforward_flow_c`, `room`, `feedback_k`,
   `measured_correction_k`, `measured_correction_frozen_reason`, `boost_flow_c`,
   `boost_room`.
-- *Flow feedback* attributes: `lead_demand_pct`, `lead_room`, `lead_deficit_c`,
-  `feedforward_flow_c`, `frozen`, `frozen_reason`, `flow_timer_min` (the count, minutes; up at −30, down at +60, at night +90),
-  `step_up_at_min` / `step_down_at_min` (where the count steps, the night's value at night),
-  `night`, `locked_direction` (+1 / −1 while a step's lock holds that direction back, else 0),
-  `locked_until` (when that lock ends),
-  `catch_up_until` / `catch_up_reason` (end and cause of a running catch-up, else empty),
-  `leak_min` / `leak_at_min` (time run towards the next step back to zero, and where it
-  steps, the night's value at night),
-  `room_variant_up` / `room_variant_down` (steps a count per room would have taken: up when
-  one room's count reaches −30, down when every rated lead room's count is at +60; kept across restarts),
-  `last_change`. The lead is the room
-  that decides: one that wants more, else the most open one that holds the flow, else
-  the most open one.
+- *Flow feedback* attributes: `vote` (+1 / 0 / −1), `rooms` (lead room names per supply
+  state), `feedforward_flow_c`, `frozen`, `frozen_reason`, `locked_direction` (+1 / −1 while
+  a step's lock holds that direction back, else 0), `locked_until`, `catch_up_until` /
+  `catch_up_reason` (end and cause of a running catch-up, else empty), `last_change`.
 - **Measured correction** `measured_correction_k` (offset mode): how far the heat source
   really lands off its effective curve (curve plus offset). Measured flow minus effective
   curve, smoothed with a time constant of 2 hours (the heat source reports whole degrees),
@@ -854,7 +830,7 @@ Each room computes two flow requirements:
   of it or six hours have passed: the lowest flow that brings it back within six hours
   with its valves fully open. The sensor reads 0 outside a flow boost; the recovery flow
   is still shown there as attribute `recovery_flow_temperature_c` but not asked for, the
-  valve feedback of the flow control covers a room that stays short. It is found by
+  flow feedback covers a room that stays short. It is found by
   simulating the room with the same
   radiator, heat-loss and capacity model the observer uses, including the learned
   factors. A room within 0.1 K of its setpoint counts as there, and a room whose outdoor
@@ -957,7 +933,7 @@ before changing the heat source's curve:
 
 *Hold flow curves* (flow device, diagnostic) carries every room's comfort hold flow over
 the curve's outdoor range, 2 K beyond each end, in whole degrees: attributes `outdoor_c`,
-`rooms` (`name`, `lead`, `flow_c`), `feedback_k`, `lead_demand_pct`, `lead_room` and the
+`rooms` (`name`, `lead`, `flow_c`), `feedback_k` and the
 current `outdoor_temperature_c`. Its state is the lead rooms' highest hold flow plus
 feedback at the current outdoor value. Curves and state are not stepped up to the control's 0.5 K
 grid (0.1 K instead), so the curves come out smooth; the control itself still steps up.

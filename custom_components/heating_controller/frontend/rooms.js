@@ -145,3 +145,12 @@ export const trvLabels = (names) => {
   });
   return labels;
 };
+
+// The flow lead rooms the feedback's vote rests on: the undersupplied ones
+// when it votes up, the oversupplied ones when it votes down.
+export const feedbackRooms = (feedback) => {
+  const vote = Number(feedback?.attributes?.vote) || 0;
+  const rooms = feedback?.attributes?.rooms ?? {};
+  if (vote === 0) return new Set();
+  return new Set(rooms[vote > 0 ? "undersupplied" : "oversupplied"] ?? []);
+};
