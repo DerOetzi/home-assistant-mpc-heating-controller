@@ -35,6 +35,27 @@ export const CARD_STYLES = `
         .window-icon { color: var(--error-color, #db4437); }
         .window-icon[hidden] { display: none; }
         .radiator-alert { color: var(--warning-color, #ffa600); cursor: pointer; }
+        .supply-chip {
+          display: inline-block; margin-top: 4px; padding: 1px 10px;
+          border-radius: 12px; white-space: nowrap;
+          font-size: 0.8rem; font-weight: 500; cursor: pointer;
+          color: var(--text-primary-color, #fff);
+          background: var(--disabled-color, #9e9e9e);
+        }
+        /* Grey states as an outline: a dark theme's disabled colour is
+           nearly the card background. */
+        .supply-chip.gains, .supply-chip.not_rated {
+          color: var(--secondary-text-color);
+          background: none;
+          box-shadow: inset 0 0 0 1px var(--divider-color, #9e9e9e);
+        }
+        .supply-chip[hidden] { display: none; }
+        .supply-chip.undersupplied, .supply-chip.radiator_not_heating {
+          background: var(--error-color, #db4437);
+        }
+        .supply-chip.at_limit { background: var(--warning-color, #ffa600); }
+        .supply-chip.supplied { background: var(--success-color, #43a047); }
+        .supply-chip.oversupplied { background: var(--info-color, #039be5); }
         .radiator-alert[hidden] { display: none; }
         .chevron { transition: transform 0.2s ease; color: var(--secondary-text-color); }
         .chevron.open { transform: rotate(180deg); }

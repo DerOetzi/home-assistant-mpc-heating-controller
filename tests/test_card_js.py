@@ -472,6 +472,47 @@ def test_supply_presentation_survives_an_unknown_status(ctx) -> None:
     assert "hint" not in result
 
 
+@pytest.mark.parametrize(
+    ("status", "attributes", "label", "title"),
+    [
+        (
+            "oversupplied",
+            "{opening_pct: 34.4}",
+            "Oversupplied 34 %",
+            None,
+        ),
+        ("at_limit", "{opening_pct: null}", "At limit", None),
+        (
+            "not_rated",
+            '{reason: "window_open"}',
+            "Not rated",
+            "Not rated: ",
+        ),
+    ],
+)
+def test_supply_chip(ctx, status: str, attributes: str, label: str, title) -> None:
+    """The header chip: state and opening; not rated with its reason."""
+    result = _json(
+        ctx,
+        'supplyChip({locale: {language: "en"}}, '
+        f'{{state: "{status}", attributes: {attributes}}}, "Not rated")',
+    )
+    assert result["state"] == status
+    assert result["label"] == label
+    if title:
+        assert result["title"].startswith(title)
+
+
+def test_supply_chip_is_null_for_an_unknown_status(ctx) -> None:
+    assert (
+        _json(
+            ctx,
+            'supplyChip({locale: {language: "en"}}, {state: "brand_new", attributes: {}})',
+        )
+        is None
+    )
+
+
 def test_number_formatting_drops_trailing_zeros(ctx) -> None:
     """`digits` is a maximum, not a fixed width -- "21 °C", not "21.0 °C"."""
     assert ctx.eval("num(21.0)") == "21"

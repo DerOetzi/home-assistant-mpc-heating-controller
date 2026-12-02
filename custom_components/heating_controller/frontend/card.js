@@ -31,6 +31,7 @@ import {
   comfortSlider,
   ecoStepper,
   modeSegments,
+  supplyChip,
   supplyPresentation,
 } from "./controls.js";
 import { t } from "./translations.js";
@@ -238,6 +239,7 @@ export class HeatingControllerCard extends HTMLElement {
           <div class="titles">
             <div class="title" id="title"></div>
             <div class="subtitle" id="subtitle"></div>
+            <span id="supplyChip" class="supply-chip" hidden></span>
           </div>
           <button id="unblock" class="unblock" hidden>
             <ha-icon icon="mdi:auto-mode"></ha-icon>${t(this._hass, "unblock")}
@@ -272,6 +274,11 @@ export class HeatingControllerCard extends HTMLElement {
       ev.stopPropagation();
       const alert = radiatorAlert(this._hass, this._resolveEntities());
       if (alert) this._moreInfo(alert.entityId);
+    });
+    this.shadowRoot.getElementById("supplyChip").addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const supply = this._resolveEntities().supply;
+      if (supply) this._moreInfo(supply.entity_id);
     });
     this.shadowRoot.getElementById("unblock").addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -309,6 +316,17 @@ export class HeatingControllerCard extends HTMLElement {
     const radiatorIcon = root.getElementById("radiatorIcon");
     radiatorIcon.hidden = !alert;
     radiatorIcon.title = alert?.text ?? "";
+
+    // The supply on the collapsed card: whether the flow serves this room
+    // is what the room view is read for.
+    const chip = root.getElementById("supplyChip");
+    const presented = roles.supply
+      ? supplyChip(this._hass, roles.supply, t(this._hass, "supply_not_rated"))
+      : null;
+    chip.hidden = !presented;
+    chip.className = `supply-chip ${presented?.state ?? ""}`;
+    chip.textContent = presented?.label ?? "";
+    chip.title = presented?.title ?? "";
 
     // Only while the automation is blocked -- an always-visible button would
     // suggest there is something to do when there isn't.

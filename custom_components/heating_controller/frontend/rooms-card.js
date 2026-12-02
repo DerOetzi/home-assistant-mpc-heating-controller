@@ -22,6 +22,7 @@ import {
   roomDeviceIds,
   trvLabels,
 } from "./rooms.js";
+import { supplyChip } from "./controls.js";
 import { t } from "./translations.js";
 
 export const ROOMS_CARD_TAG = "heating-controller-rooms-card";
@@ -65,13 +66,19 @@ const ROOMS_STYLES = `
   @container (min-width: 900px) { .marker .label { display: inline; } }
   .muted { color: var(--secondary-text-color); opacity: 0.7; }
   .flow-room { font-weight: 600; color: var(--primary-color); }
-  .chip { display: block; text-align: center; padding: 1px 8px; white-space: nowrap;
+  th.center, td.center { text-align: center; }
+  /* One width for every chip, centred in its column. */
+  .chip { display: inline-block; min-width: 9em; box-sizing: border-box; text-align: center;
+    padding: 1px 8px; white-space: nowrap;
     border-radius: 10px; font-size: 0.85em; color: var(--text-primary-color, #fff); }
   .chip.undersupplied, .chip.radiator_not_heating { background: var(--error-color, #db4437); }
   .chip.at_limit { background: var(--warning-color, #ffa600); }
   .chip.supplied { background: var(--success-color, #43a047); }
   .chip.oversupplied { background: var(--info-color, #039be5); }
-  .chip.gains, .chip.not_rated { background: var(--disabled-color, #9e9e9e); }
+  /* Grey states as an outline: a dark theme's disabled colour is nearly the
+     card background. */
+  .chip.gains, .chip.not_rated { color: var(--secondary-text-color); background: none;
+    box-shadow: inset 0 0 0 1px var(--divider-color, #9e9e9e); }
   .valves { display: inline-flex; gap: 10px; justify-content: flex-end; }
   .valve { display: inline-grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 4.2em;
     text-align: left; }
@@ -294,7 +301,9 @@ export class HeatingControllerRoomsCard extends HTMLElement {
         <div class="head"><div class="title">${title}</div>${tabs}</div>
         ${floorTabs}
         <div class="scroll"><table class="view-${view}${floorTabbed ? " floor-tabbed" : ""}">
-          <thead><tr>${columns.map((key) => `<th>${t(hass, key)}</th>`).join("")}</tr></thead>
+          <thead><tr>${columns
+            .map((key) => `<th${key === "col_supply" ? ' class="center"' : ""}>${t(hass, key)}</th>`)
+            .join("")}</tr></thead>
           <tbody>${body}</tbody>
         </table></div>
       </ha-card>`;
@@ -387,37 +396,18 @@ export class HeatingControllerRoomsCard extends HTMLElement {
     const hass = this._hass;
     const locale = localeOf(hass);
     const supply = roles.supply;
-    const state = supply?.state;
-    const known = [
-      "undersupplied",
-      "at_limit",
-      "supplied",
-      "oversupplied",
-      "gains",
-      "radiator_not_heating",
-      "not_rated",
-    ].includes(state);
-    const reason = supply?.attributes?.reason;
-    const opening = supply?.attributes?.opening_pct;
-    let chip = "–";
-    let title = "";
-    if (known) {
-      const percent =
-        Number.isFinite(Number(opening)) && opening !== null ? ` ${num(opening, 0, locale)} %` : "";
-      const label = state === "not_rated" ? "–" : `${t(hass, `supply_${state}`)}${percent}`;
-      chip = `<span class="chip ${state}">${label}</span>`;
-      title =
-        state === "not_rated" && reason
-          ? `${t(hass, "supply_not_rated")}: ${t(hass, `supply_reason_${reason}`)}`
-          : t(hass, `supply_hint_${state}`);
-    }
+    const presented = supplyChip(hass, supply);
+    const chip = presented
+      ? `<span class="chip ${presented.state}">${presented.label}</span>`
+      : "–";
+    const title = presented?.title ?? "";
     const gateClosed = Boolean(roles.gatedHold?.attributes?.flow_gate_closed);
     const isFlowRoom = context.flowRoom === room.name;
     const boost = Number.parseFloat(roles.boost?.state);
     return [
       this._cell(roles.roomTemp, this._value(roles.roomTemp, 1, "°C")),
       this._cell(roles.gatedHold, withUnit(num(this._targetC(roles), 1, locale), "°C")),
-      this._cell(supply, chip, "", title),
+      this._cell(supply, chip, "center", title),
       this._cell(
         roles.gatedHold,
         this._value(roles.gatedHold, 1, "°C"),

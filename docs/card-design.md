@@ -49,6 +49,10 @@ blocked (manually overridden); tapping the header itself expands or collapses th
 While a radiator stays cold although its valve is open (`binary_sensor.<room>_radiator_not_heating`,
 see the MPC guide's "Radiator check"), an amber radiator icon shows in the header, collapsed
 or not; its tooltip names the TRVs and tapping it opens that sensor.
+A coloured **supply chip** under the subtitle, collapsed or not, shows the room's supply with its
+mean valve opening (see "Supply" below): red undersupplied or radiator not heating, amber at
+limit, green supplied, blue oversupplied, outlined grey gains or not rated (the reason in the tooltip).
+Tapping it opens `sensor.<room>_supply`.
 
 **Header values** (always visible): the room's own temperature, followed by any extra
 sensors you've added (humidity, CO₂, PM2.5, …).

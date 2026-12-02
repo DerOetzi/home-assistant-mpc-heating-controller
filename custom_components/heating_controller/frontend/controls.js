@@ -249,6 +249,25 @@ const SUPPLY_VERDICTS = {
 };
 const SUPPLY_WARN = new Set(["undersupplied", "radiator_not_heating"]);
 
+// Returns { state, label, title } for a supply chip, or null for an unknown
+// state. Rated: state and mean valve opening; not rated: notRatedLabel, why
+// in the title.
+export const supplyChip = (hass, stateObj, notRatedLabel = "–") => {
+  const state = stateObj?.state;
+  if (!(state in SUPPLY_VERDICTS)) return null;
+  const { reason, opening_pct: opening } = stateObj.attributes ?? {};
+  const percent =
+    opening !== null && opening !== undefined && Number.isFinite(Number(opening))
+      ? ` ${num(opening, 0, localeOf(hass))} %`
+      : "";
+  const label = state === "not_rated" ? notRatedLabel : `${t(hass, `supply_${state}`)}${percent}`;
+  const title =
+    state === "not_rated" && reason
+      ? `${t(hass, "supply_not_rated")}: ${t(hass, `supply_reason_${reason}`)}`
+      : t(hass, `supply_hint_${state}`);
+  return { state, label, title };
+};
+
 // Returns { value, verdict, hint } for the supply row; the caller renders it
 // with the same row builder the detail sensors use. Rated: state and mean
 // valve opening; not rated: state and why.
