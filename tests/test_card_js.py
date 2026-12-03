@@ -928,6 +928,7 @@ function room(d, name, area, o) {
   add(d, 'heating_automation', 'switch.' + d, 'on', {window_contact_entities: ['binary_sensor.' + d + '_win']});
   S['binary_sensor.' + d + '_win'] = {entity_id: 'binary_sensor.' + d + '_win', state: o.win ? 'on' : 'off', attributes: {}};
   add(d, 'room_temperature', 'sensor.' + d + '_t', o.t);
+  add(d, 'target_temperature', 'sensor.' + d + '_target', o.soll);
   add(d, 'supply', 'sensor.' + d + '_supply', o.supply, {opening_pct: o.dem, reason: o.reason});
   var valves = {}, targets = {};
   o.valves.forEach(function (v, i) {
@@ -935,7 +936,11 @@ function room(d, name, area, o) {
     valves[id] = v; targets[id] = o.soll;
     S[id] = {entity_id: id, state: 'heat', attributes: {friendly_name: 'Heizung_' + name + ['gross', 'klein'][i]}};
   });
-  add(d, 'heating_demand', 'sensor.' + d + '_dem', o.dem, {trv_valve_positions: valves, trv_target_temps: targets});
+  // The first TRV reports its valve opening on its own sensor, the second on none.
+  var valveEntities = {};
+  valveEntities['climate.' + d + '0'] = 'sensor.' + d + '0_pi_heating_demand';
+  add(d, 'heating_demand', 'sensor.' + d + '_dem', o.dem,
+      {trv_valve_positions: valves, trv_target_temps: targets, trv_valve_position_entities: valveEntities});
   add(d, 'gated_hold_flow_temperature', 'sensor.' + d + '_gh', o.gh, {flow_gate_closed: !!o.gate, calculation_target_temperature_c: o.soll});
   add(d, 'hold_flow_temperature', 'sensor.' + d + '_h', o.h);
   add(d, 'boost_flow_temperature', 'sensor.' + d + '_b', o.b, {boost_active: false});
@@ -998,11 +1003,18 @@ def test_rooms_card_renders_every_view(ctx, view) -> None:
         assert 'class="chip undersupplied">Unterversorgt 92 %' in html
         assert 'class="flow-room"' in html and 'class="muted"' in html
         assert ">44.2\u00a0°C<" in html or ">44,2\u00a0°C<" in html
+        # The target opens the room's target temperature.
+        assert 'data-entity="sensor.wz_target"' in html
     elif view == "radiators":
         assert ">Gross<" in html and ">Klein<" in html
         # Two TRVs: one tile each, captioned by their labels; one TRV: "Ventil".
         assert 'class="multi-valve"' in html
         assert 'data-label="Ventil"' in html
+        # A valve opens its valve-position sensor; a TRV without one opens itself.
+        assert 'class="valve" data-entity="sensor.wz0_pi_heating_demand"' in html
+        assert 'class="valve" data-entity="climate.wz1"' in html
+        # The target opens the TRV whose target it shows.
+        assert '<td data-label="Soll" data-entity="climate.wz0"' in html
         assert "mdi:window-open-variant" in html and "mdi:radiator-off" in html
     else:
         assert "✓ learned" in html and "⚠ drift" in html

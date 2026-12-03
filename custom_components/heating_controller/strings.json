@@ -516,6 +516,9 @@
       "room_temperature": {
         "name": "Room temperature"
       },
+      "target_temperature": {
+        "name": "Target temperature"
+      },
       "base_temperature": {
         "name": "Base temperature"
       },

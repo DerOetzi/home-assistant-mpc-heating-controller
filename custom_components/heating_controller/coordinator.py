@@ -822,6 +822,13 @@ class HeatingRoomCoordinator(Observable):
         }
 
     @property
+    def trv_valve_position_entities(self) -> dict[str, str | None]:
+        """The entity each TRV reports its valve opening on, None without one."""
+        return dict(
+            zip(self._trv_entity_ids, self._valve_position_entities, strict=True)
+        )
+
+    @property
     def radiators_not_heating(self) -> list[str]:
         """TRVs whose radiator gives off no heat although the valve is open."""
         return [

@@ -59,6 +59,7 @@ from .sensor_entities.room import (
     RadiatorHeatingPowerSensor,
     RoomTemperatureSensor,
     SupplySensor,
+    TargetTemperatureSensor,
     UaFactorSensor,
     UaLearningStatusSensor,
 )
@@ -140,6 +141,7 @@ def _room_sensors(
         MeasuredHeatingPowerSensor(coordinator),
         RoomTemperatureSensor(coordinator),
         BaseTemperatureSensor(coordinator),
+        TargetTemperatureSensor(coordinator),
         UaLearningStatusSensor(coordinator),
         CapacityLearningStatusSensor(coordinator),
         UaFactorSensor(coordinator),

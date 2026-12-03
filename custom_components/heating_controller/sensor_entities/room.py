@@ -240,7 +240,9 @@ class HeatingDemandSensor(_DiagnosticSensor):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = PERCENTAGE
     # The TRVs record their own targets and valve positions.
-    _unrecorded_attributes = frozenset({"trv_target_temps", "trv_valve_positions"})
+    _unrecorded_attributes = frozenset(
+        {"trv_target_temps", "trv_valve_positions", "trv_valve_position_entities"}
+    )
 
     def __init__(self, coordinator: HeatingRoomCoordinator) -> None:
         super().__init__(coordinator, "heating_demand")
@@ -257,6 +259,7 @@ class HeatingDemandSensor(_DiagnosticSensor):
             "trv_external_writes": dict(self._coordinator.trv_writer.external_writes),
             "load_room_mean": self._coordinator.load_sharing.room_mean,
             "trv_valve_positions": self._coordinator.trv_valve_positions,
+            "trv_valve_position_entities": self._coordinator.trv_valve_position_entities,
         }
 
 
@@ -427,6 +430,41 @@ class RoomTemperatureSensor(_DiagnosticSensor):
                     strict=True,
                 )
             ),
+        }
+
+
+class TargetTemperatureSensor(_DiagnosticSensor):
+    """The room's setpoint in its current mode (comfort, eco, frost protection).
+
+    The applied setpoint differs while an open window forces frost protection.
+    """
+
+    _attr_translation_key = "target_temperature"
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+
+    def __init__(self, coordinator: HeatingRoomCoordinator) -> None:
+        super().__init__(coordinator, "target_temperature")
+
+    @property
+    def available(self) -> bool:
+        """Until the startup gate opens, the mode and offsets are not settled."""
+        return self._coordinator.running
+
+    @property
+    def native_value(self) -> float | None:
+        return self._coordinator.normal_target_temperature_c
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {
+            "heat_mode": (
+                self._coordinator.normal_heat_mode.value
+                if self._coordinator.normal_heat_mode is not None
+                else None
+            ),
+            "applied_target_temperature_c": self._coordinator.mode_target_temperature_c,
         }
 
 

@@ -382,7 +382,10 @@ export class HeatingControllerRoomsCard extends HTMLElement {
   }
 
   _targetC(roles) {
-    return roles.gatedHold?.attributes?.calculation_target_temperature_c;
+    const target = Number.parseFloat(roles.target?.state);
+    return Number.isFinite(target)
+      ? target
+      : roles.gatedHold?.attributes?.calculation_target_temperature_c;
   }
 
   _cells(view, room, roles, context) {
@@ -406,7 +409,7 @@ export class HeatingControllerRoomsCard extends HTMLElement {
     const boost = Number.parseFloat(roles.boost?.state);
     return [
       this._cell(roles.roomTemp, this._value(roles.roomTemp, 1, "°C")),
-      this._cell(roles.gatedHold, withUnit(num(this._targetC(roles), 1, locale), "°C")),
+      this._cell(roles.target ?? roles.gatedHold, withUnit(num(this._targetC(roles), 1, locale), "°C")),
       this._cell(supply, chip, "center", title),
       this._cell(
         roles.gatedHold,
@@ -424,6 +427,8 @@ export class HeatingControllerRoomsCard extends HTMLElement {
     const locale = localeOf(hass);
     const valves = roles.demand?.attributes?.trv_valve_positions ?? {};
     const targets = roles.demand?.attributes?.trv_target_temps ?? {};
+    // A valve opens the TRV's valve-position sensor (pi_heating_demand), the TRV without one.
+    const valveEntities = roles.demand?.attributes?.trv_valve_position_entities ?? {};
     const trvs = Object.keys({ ...targets, ...valves });
     const labels = trvLabels(
       Object.fromEntries(
@@ -437,12 +442,13 @@ export class HeatingControllerRoomsCard extends HTMLElement {
         const label = labels[entityId]
           ? `<span class="label" title="${escapeHtml(labels[entityId])}">${escapeHtml(labels[entityId])}</span>`
           : "";
-        return `<span class="valve" data-entity="${escapeHtml(entityId)}">${label}<span>${
+        return `<span class="valve" data-entity="${escapeHtml(valveEntities[entityId] || entityId)}">${label}<span>${
           Number.isFinite(value) ? `${num(value, 0, locale)} %` : "–"
         }</span><span class="bar"><span style="width:${width}%"></span></span></span>`;
       })
       .join("");
-    const trvTarget = trvs.map((entityId) => targets[entityId]).find((value) => value != null);
+    const trvTargetId = trvs.find((entityId) => targets[entityId] != null);
+    const trvTarget = trvTargetId ? targets[trvTargetId] : undefined;
     const contacts = roles.automation?.attributes?.window_contact_entities ?? [];
     const open = contacts.filter((entityId) => isOn(hass.states[entityId]));
     const windowIcon = contacts.length
@@ -457,7 +463,11 @@ export class HeatingControllerRoomsCard extends HTMLElement {
       : "";
     return [
       this._cell(roles.roomTemp, this._value(roles.roomTemp, 1, "°C")),
-      this._cell(roles.demand, withUnit(num(trvTarget ?? this._targetC(roles), 1, locale), "°C")),
+      // The TRV whose target is shown; without one, the room's target.
+      this._cell(
+        (trvTargetId && hass.states[trvTargetId]) || roles.target || roles.demand,
+        withUnit(num(trvTarget ?? this._targetC(roles), 1, locale), "°C")
+      ),
       // Several TRVs stack as one tile each, captioned by their own labels.
       `<td${
         trvs.length > 1

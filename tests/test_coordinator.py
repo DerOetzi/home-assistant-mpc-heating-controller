@@ -1276,6 +1276,9 @@ async def test_valve_position_feeds_the_measured_heating_power(
     assert result.input.valve_positions_pct == [90.0]
     assert result.input.valve_position_missing is False
     assert coordinator.trv_valve_positions == {"climate.heizung_wohnzimmer": 90.0}
+    assert coordinator.trv_valve_position_entities == {
+        "climate.heizung_wohnzimmer": VALVE_ENTITY
+    }
     # 90 % opening gives nearly the full available power, whatever the demand.
     assert result.measured_heating_power_w > 0.9 * result.available_heating_power_w
 

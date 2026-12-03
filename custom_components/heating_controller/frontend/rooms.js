@@ -8,6 +8,7 @@ export const ROOM_TABLE_ROLES = {
   heating_mode: "mode",
   heating_automation: "automation",
   room_temperature: "roomTemp",
+  target_temperature: "target",
   supply: "supply",
   heating_demand: "demand",
   gated_hold_flow_temperature: "gatedHold",
