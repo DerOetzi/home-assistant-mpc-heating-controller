@@ -644,6 +644,9 @@ States, in this order:
 | `oversupplied` | opening ≤ 50 % on average and at most 0.1 K short: the flow could be lower |
 | `supplied` | anything else |
 
+A room without a room sensor is never rated (`room_sensor_unknown`): the TRVs' own reading
+sits at the radiator and reads warm while it heats.
+
 Oversupplied is the usual state of most rooms, not a fault. Attributes: `reason`,
 `deficit_c`, `opening_pct`, `saturated_pct`, `trend_k_per_h`, `coverage_pct` (window
 means), `current_opening_pct`, `current_flow_temperature_c`. It covers every room, lead room
