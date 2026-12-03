@@ -162,8 +162,12 @@ class HeatingHub(Observable):
         self.write_budget.restore(stored.get("write_budget", {}))
         self.season.demand.restore(stored.get("heating_season", {}))
         self.flow_feedback.restore(stored.get("flow_feedback", {}))
-        # The rooms join after the hub is set up; each takes its window then.
+        # Rooms join before the hub loads its store and take their window
+        # here; one that joins later takes it in add_room.
         self._stored_supply_windows = stored.get("supply_windows") or {}
+        now_ts = time.time()
+        for room_id, room in self.rooms.items():
+            room.supply_window.restore(self._stored_supply_windows.get(room_id), now_ts)
         self.flow_correction.restore(stored.get("flow_correction", {}))
         surfaces = self.used_surfaces()
         if surfaces:

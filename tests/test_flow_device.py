@@ -1,5 +1,6 @@
 """The flow device: subentry flow, shadow mode, writes, hub threshold."""
 
+import time
 from datetime import timedelta
 
 import pytest
@@ -313,6 +314,29 @@ async def test_flow_device_rates_the_rooms_each_minute(
     assert room.supply_rating is not before
     assert room.supply_rating.reason == SupplyReason.DEMAND_UNKNOWN
     assert "supply_windows" in hub._export()
+
+
+async def test_rooms_take_their_stored_supply_window_on_start(
+    hass: HomeAssistant, hass_storage, freezer: FrozenDateTimeFactory
+) -> None:
+    """The rooms join before the hub loads its store; the window survives."""
+    now = time.time()
+    start = now - now % 300
+    buckets = [
+        [start - 300 * i, 300.0, 300 * 40.0, 0.0, 300 * 21.0, 0.0] for i in range(40)
+    ]
+    key = f"{DOMAIN}_hub-entry_hub"
+    hass_storage[key] = {
+        "version": 1,
+        "key": key,
+        "data": {"supply_windows": {"hub-entry": {"buckets": buckets}}},
+    }
+    await _setup(hass)
+    room = _hub(hass).rooms["hub-entry"]
+
+    metrics = room.supply_window.metrics(time.time())
+    assert metrics.coverage > 0.6
+    assert metrics.opening_pct == pytest.approx(40.0)
 
 
 async def test_feedback_frozen_below_the_threshold(
