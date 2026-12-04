@@ -45,9 +45,9 @@ const FLOW_STYLES = `
     border-radius: 6px; background: var(--secondary-background-color, rgba(127,127,127,0.1)); }
   .term.ok { background: color-mix(in srgb, var(--success-color, #43a047) 30%, transparent); }
   .term.pending { background: color-mix(in srgb, var(--warning-color, #ffa600) 30%, transparent); }
-  .term .label { font-size: 0.7em; color: var(--secondary-text-color);
+  .term .label, .term .sub { font-size: 0.7em; color: var(--secondary-text-color);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .term > span:last-child { white-space: nowrap; }
+  .term > .label + span { white-space: nowrap; }
   .op { flex: none; color: var(--secondary-text-color); font-size: 1.5em; line-height: 1; }
   .note { font-size: 0.85em; color: var(--secondary-text-color); margin-top: 4px; }
   /* The heading is all capitals: centre on their height, not the line box. */
@@ -115,9 +115,10 @@ export class HeatingControllerFlowCard extends HTMLElement {
     return withUnit(`${sign}${fixed(Math.abs(number), 1, localeOf(this._hass))}`, "K");
   }
 
-  _term(stateObj, label, value, state = "") {
+  _term(stateObj, label, value, state = "", sub = "") {
     const entity = stateObj ? ` data-entity="${escapeHtml(stateObj.entity_id)}"` : "";
-    return `<span class="term${state ? ` ${state}` : ""}"${entity}><span class="label">${escapeHtml(label)}</span><span>${value}</span></span>`;
+    const below = sub ? `<span class="sub">${escapeHtml(sub)}</span>` : "";
+    return `<span class="term${state ? ` ${state}` : ""}"${entity}><span class="label">${escapeHtml(label)}</span><span>${value}</span>${below}</span>`;
   }
 
   _fact(stateObj, label, value) {
@@ -326,16 +327,13 @@ export class HeatingControllerFlowCard extends HTMLElement {
       Number.isFinite(Number(wanted)) &&
       Number.isFinite(Number(actual)) &&
       Math.abs(Number(wanted) - Number(actual)) < 1e-6;
-    // The actual offset goes into the label while it differs, so the box keeps its width.
-    const offsetLabel =
-      same || !roles.actuatorActual
-        ? t(hass, "flow_offset")
-        : `${t(hass, "flow_offset")} · ${t(hass, "flow_actual")} ${this._k(actual)}`;
+    // While it differs, the actual offset goes on a small line below, so the box keeps its width.
     const offset = this._term(
       roles.actuatorTarget,
-      offsetLabel,
+      t(hass, "flow_offset"),
       this._k(wanted),
-      same ? "ok" : "pending"
+      same ? "ok" : "pending",
+      same || !roles.actuatorActual ? "" : `${t(hass, "flow_actual")} ${this._k(actual)}`
     );
     rows.push(
       `<div class="chain">${

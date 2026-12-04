@@ -1116,14 +1116,14 @@ def test_flow_card_renders(ctx) -> None:
     )
     assert (
         'class="term pending" data-entity="sensor.stell"' in html
-        and ">Offset · Ist +2.0\u00a0K</span><span>+3.0\u00a0K<" in html
+        and '>Offset</span><span>+3.0\u00a0K</span><span class="sub">Ist +2.0\u00a0K<' in html
     )
     assert "Effektiv" not in html and "Reserve" not in html
     ctx.eval("FLOW_HASS.states['sensor.ist'].state = '3'")
     html_ok = ctx.eval("renderFlow()")
     assert (
         'class="term ok" data-entity="sensor.stell"' in html_ok
-        and "Offset · Ist" not in html_ok
+        and 'class="sub"' not in html_ok
     )
     ctx.eval("FLOW_HASS.states['sensor.ist'].state = '2'")
     assert "Berechnung" in html and "Schwelle" not in html
