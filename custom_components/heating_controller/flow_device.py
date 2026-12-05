@@ -39,6 +39,10 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# A measured flow this far below the heat source's aim is a defrost (it drops
+# the flow by about 10 K for one report), not a heat source falling short.
+DEFROST_DROP_K = 6.0
+
 # Starting values of the flow device's numbers. The curve points are those
 # of a typical air-to-water heat pump; set them to the heat source's own.
 FLOW_NUMBER_DEFAULTS: dict[str, float] = {
@@ -241,8 +245,7 @@ class FlowDevice(Observable):
             return FeedbackFreeze.UNREACHABLE
         if self.hub.hot_water_charging:
             return FeedbackFreeze.HOT_WATER
-        measured = self.hub.measured_flow_c
-        if measured is not None and measured < self.threshold_c:
+        if self._defrosting():
             return FeedbackFreeze.DEFROST
         if no_feedforward:
             return FeedbackFreeze.FALLBACK
@@ -251,6 +254,26 @@ class FlowDevice(Observable):
         if self._unwritten:
             return FeedbackFreeze.NOT_WRITTEN
         return None
+
+    def _defrosting(self) -> bool:
+        """Whether the measured flow dropped out: defrost or a like pause.
+
+        Below the threshold, or more than DEFROST_DROP_K below what the heat
+        source aims at (effective curve plus the measured correction); the
+        drop is relative, a defrost from a high flow stays above the
+        threshold.
+        """
+        measured = self.hub.measured_flow_c
+        if measured is None:
+            return False
+        if measured < self.threshold_c:
+            return True
+        aim = self.effective_curve_c
+        if aim is None:
+            return False
+        if self.mode is ActuatorMode.OFFSET:
+            aim += self.hub.flow_correction.correction_k
+        return measured < aim - DEFROST_DROP_K
 
     def _correction_freeze(
         self, freeze: FeedbackFreeze | None, now_ts: float

@@ -178,6 +178,23 @@ def test_throttled_radiator_at_target_is_at_limit():
     assert _rate(window, now) is RoomSupply.AT_LIMIT
 
 
+def test_open_valves_above_target_are_supplied():
+    window = SupplyWindow()
+    now = _fill(window, T0, SUPPLY_WINDOW_S, 99, 21.2)
+    assert _rate(window, now) is RoomSupply.SUPPLIED
+
+
+def test_open_valves_far_above_target_are_gains():
+    window = SupplyWindow()
+    now = _fill(window, T0, SUPPLY_WINDOW_S, 99, 21.7)
+    assert _rate(window, now) is RoomSupply.GAINS
+
+
+def test_open_valves_just_below_target_are_at_limit():
+    assert rate_room("A", _metrics(0.05, 95)).supply is RoomSupply.AT_LIMIT
+    assert rate_room("A", _metrics(-0.05, 95)).supply is RoomSupply.SUPPLIED
+
+
 def test_low_valves_at_target_are_oversupplied():
     window = SupplyWindow()
     now = _fill(window, T0, SUPPLY_WINDOW_S, 30, 21.1)

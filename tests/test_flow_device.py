@@ -16,6 +16,7 @@ from heating_controller.const import (
     SupplyReason,
 )
 from heating_controller.control.flow import FALLBACK_GRACE_S
+from heating_controller.flow_device import DEFROST_DROP_K
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.data_entry_flow import FlowResultType
@@ -351,6 +352,45 @@ async def test_feedback_frozen_below_the_threshold(
     await _tick(hass, freezer)
 
     assert _hub(hass).flow_feedback.frozen == "defrost"
+
+
+async def test_feedback_frozen_on_a_drop_below_the_aim(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass)
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": "switch.vorlauf_write_flow"}, blocking=True
+    )
+    hub = _hub(hass)
+    aim = hub.flow.effective_curve_c
+    assert aim is not None
+    aim += hub.flow_correction.correction_k
+    assert aim - DEFROST_DROP_K - 1 > hub.flow.threshold_c
+
+    # A defrost from a high flow stays above the threshold.
+    hass.states.async_set("sensor.flow_temperature", str(aim - DEFROST_DROP_K - 1))
+    await _tick(hass, freezer)
+    assert hub.flow_feedback.frozen == "defrost"
+
+    # Back up: the rooms catch up for as long as the pause lasted.
+    hass.states.async_set("sensor.flow_temperature", str(aim))
+    await _tick(hass, freezer)
+    assert hub.flow_feedback.frozen != "defrost"
+    assert hub.flow_feedback.catch_up_reason == "defrost"
+
+
+async def test_small_shortfall_is_no_defrost(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass)
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": "switch.vorlauf_write_flow"}, blocking=True
+    )
+    hub = _hub(hass)
+    aim = hub.flow.effective_curve_c + hub.flow_correction.correction_k
+    hass.states.async_set("sensor.flow_temperature", str(aim - DEFROST_DROP_K + 2))
+    await _tick(hass, freezer)
+    assert hub.flow_feedback.frozen != "defrost"
 
 
 async def test_feedback_kept_in_the_hub_store(hass: HomeAssistant) -> None:

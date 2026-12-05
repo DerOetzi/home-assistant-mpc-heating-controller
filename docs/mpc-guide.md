@@ -636,10 +636,10 @@ States, in this order:
 
 | State | When |
 |---|---|
-| `not_rated` | excluded right now (`reason`: window open, frost protection, no heat — heat source off, below the threshold, hot-water charge —, catching up after such a pause, boost, opening or room sensor unknown) or less than ⅔ of the window seen (`insufficient_data`) |
+| `not_rated` | excluded right now (`reason`: window open, frost protection, no heat — heat source off, defrost (flow below the threshold or more than 6 K below the heat source's aim), hot-water charge —, catching up after such a pause, boost, opening or room sensor unknown) or less than ⅔ of the window seen (`insufficient_data`) |
 | `radiator_not_heating` | the radiator check finds a radiator not heating |
 | `undersupplied` | ≥ 0.2 K short on average, saturated ≥ 70 % of the time, and not rising (trend known and below 0.1 K/h): the flow is too low. A room that rises catches up on its own. |
-| `at_limit` | opening ≥ 85 % on average: the flow holds the room, no reserve for less |
+| `at_limit` | opening ≥ 85 % on average and not above target on average: the flow holds the room, no reserve for less. Above target with open valves the room is `supplied` (or `gains`) and does not hold the flow up |
 | `gains` | more than 0.5 K above target on average (sun, people, cooking): says nothing about the flow |
 | `oversupplied` | opening ≤ 50 % on average and at most 0.1 K short: the flow could be lower |
 | `supplied` | anything else |
@@ -698,8 +698,9 @@ works out:
     the value stays while the rooms are supplied.
   - Limited to ±3 K. No step that the target limits would cut off anyway.
   - **Frozen** (no step) while *Write flow* is off, the heat source does not heat or is
-    unreachable, a hot-water charge runs, the measured flow is below the threshold
-    (defrost), the lead flow is missing (fallback), a flow boost runs, or the last wanted
+    unreachable, a hot-water charge runs, a defrost runs (measured flow below the threshold,
+    or more than 6 K below what the heat source aims at: effective curve plus the measured
+    correction; a defrost from a high flow stays above the threshold), the lead flow is missing (fallback), a flow boost runs, or the last wanted
     value has not gone out (budget, hold time). The value and the lock survive restarts.
   - **Catch-up**: when a pause of the room heating ends (hot-water charge or defrost, one
     after the other counting as one pause), the rooms catch up on what cooled off. For as

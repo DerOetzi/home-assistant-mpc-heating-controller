@@ -61,6 +61,9 @@ UNDER_SATURATED_SHARE = 0.7
 # reserve, at or below OVER_PCT the flow can drop.
 AT_LIMIT_PCT = 85.0
 OVER_PCT = 50.0
+# At its limit only while not above the target on average: a room above it
+# with open valves is supplied and does not hold the flow up.
+AT_LIMIT_MIN_DEFICIT_C = 0.0
 # Oversupplied only while not short on average by more than this.
 OVER_MAX_DEFICIT_C = 0.1
 # Further above the target on average than this: gains, not the flow.
@@ -309,7 +312,10 @@ def rate_room(
         and metrics.trend_c_per_h < RISING_C_PER_H
     ):
         return RoomRating(room, RoomSupply.UNDERSUPPLIED, metrics)
-    if metrics.opening_pct >= AT_LIMIT_PCT:
+    if (
+        metrics.opening_pct >= AT_LIMIT_PCT
+        and metrics.deficit_c >= AT_LIMIT_MIN_DEFICIT_C
+    ):
         return RoomRating(room, RoomSupply.AT_LIMIT, metrics)
     if metrics.deficit_c < -GAINS_C:
         return RoomRating(room, RoomSupply.GAINS, metrics)
