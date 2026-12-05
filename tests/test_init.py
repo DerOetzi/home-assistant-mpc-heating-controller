@@ -55,6 +55,36 @@ async def test_setup_entry_registers_service_and_entities(hass: HomeAssistant) -
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_heating_mode_unavailable_until_the_room_runs(
+    hass: HomeAssistant,
+) -> None:
+    _seed_entities(hass)
+
+    async def handler(call: ServiceCall) -> None:
+        pass
+
+    hass.services.async_register("climate", "set_temperature", handler)
+    hass.services.async_register("switch", "turn_on", handler)
+    hass.services.async_register("switch", "turn_off", handler)
+    entry = _hub_entry(_room_data(hass))
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+
+    coordinator.running = False
+    coordinator._notify_listeners()
+    await hass.async_block_till_done()
+    assert hass.states.get("select.wohnzimmer_heating_mode").state == "unavailable"
+
+    coordinator.running = True
+    coordinator._notify_listeners()
+    await hass.async_block_till_done()
+    assert hass.states.get("select.wohnzimmer_heating_mode").state != "unavailable"
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_remove_entry_deletes_learning_factors_store(hass: HomeAssistant) -> None:
     _seed_entities(hass)
 

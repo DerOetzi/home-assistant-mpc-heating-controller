@@ -65,6 +65,12 @@ class HeatingModeSelect(HeatingControllerEntity, SelectEntity):
         self._attr_options = options
 
     @property
+    def available(self) -> bool:
+        # Before the start the comfort switches are unread and the mode
+        # would show the eco default.
+        return self._coordinator.running
+
+    @property
     def current_option(self) -> str:
         return self._coordinator.current_heat_mode.value
 
