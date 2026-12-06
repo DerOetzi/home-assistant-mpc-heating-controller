@@ -6,9 +6,12 @@ flow serves them (see supply.py). The flow lead rooms vote: up when two are
 undersupplied or one is clearly short, down when none is short or at its
 limit and at least half have valves low at their target. Each vote that
 holds moves feedback_k by one step, within +-FEEDBACK_LIMIT_K. The rooms
-answer a step only over hours: for a lock after a step its own direction
-rests, the other stays open. feedback_k stays where it is as long as the
-rooms are supplied; there is no drift back to zero.
+answer a step only over hours: after a step its own direction rests, the
+other stays open. Up rests STEP_LOCK_UP_S; down rests until the windows of
+all rated lead rooms start after that step (at most SUPPLY_LOOKBACK_S), so
+the next step down is judged on the lowered flow alone. feedback_k stays
+where it is as long as the rooms are supplied; there is no drift back to
+zero.
 
 It only moves while what was decided also reaches the heat source and the
 heat source heats. A pause of the room heating (hot water charge, defrost)
@@ -24,12 +27,11 @@ from enum import StrEnum
 from typing import Any
 
 from ..const import SupplyReason
-from .supply import RoomRating, vote
+from .supply import RATED, SUPPLY_LOOKBACK_S, RoomRating, vote
 
 FEEDBACK_LIMIT_K = 3.0
-# After a step its own direction rests this long, the other stays open.
+# After a step up, up rests this long; down stays open.
 STEP_LOCK_UP_S = 2 * 3600
-STEP_LOCK_DOWN_S = 3 * 3600
 
 
 class TargetLimit(StrEnum):
@@ -125,25 +127,35 @@ class FlowFeedback:
             return
         self._step(self.vote * step_k, now_ts)
 
-    def lock_s(self, sign: int) -> float:
-        """How long a step in this direction locks its own direction."""
-        return float(STEP_LOCK_UP_S if sign > 0 else STEP_LOCK_DOWN_S)
-
     def locked_sign(self, now_ts: float) -> int:
-        """The direction a step's lock still holds back: +1, -1 or 0."""
-        if (
-            self.last_step_ts is None
-            or self.last_step_sign == 0
-            or now_ts - self.last_step_ts >= self.lock_s(self.last_step_sign)
+        """The direction a step's lock still holds back: +1, -1 or 0.
+
+        Up for STEP_LOCK_UP_S; down while a rated lead room's window still
+        reaches back before the step (judged on the last ratings).
+        """
+        step_ts = self.last_step_ts
+        if step_ts is None or self.last_step_sign == 0:
+            return 0
+        if self.last_step_sign > 0:
+            return 1 if now_ts - step_ts < STEP_LOCK_UP_S else 0
+        if now_ts - step_ts >= SUPPLY_LOOKBACK_S:
+            return 0
+        rated = [r for r in self.ratings if r.supply in RATED]
+        if rated and all(
+            r.metrics is not None
+            and r.metrics.start_ts is not None
+            and r.metrics.start_ts >= step_ts
+            for r in rated
         ):
             return 0
-        return self.last_step_sign
+        return -1
 
     def locked_until_ts(self, now_ts: float) -> float | None:
-        """When the running lock ends; None without one."""
-        if self.locked_sign(now_ts) == 0 or self.last_step_ts is None:
+        """When the running lock ends; None without one or when that depends
+        on the rooms' windows (down)."""
+        if self.locked_sign(now_ts) != 1 or self.last_step_ts is None:
             return None
-        return self.last_step_ts + self.lock_s(self.last_step_sign)
+        return self.last_step_ts + STEP_LOCK_UP_S
 
     def _step(self, delta_k: float, now_ts: float) -> None:
         value = max(

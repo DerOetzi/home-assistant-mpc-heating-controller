@@ -74,6 +74,7 @@ class SupplySensor(_DiagnosticSensor):
             "saturated_pct": None,
             "trend_k_per_h": None,
             "coverage_pct": None,
+            "window_start": None,
         }
         if metrics is not None:
             attrs |= {
@@ -84,6 +85,7 @@ class SupplySensor(_DiagnosticSensor):
                 else round(metrics.saturated_share * 100),
                 "trend_k_per_h": rounded(metrics.trend_c_per_h, 2),
                 "coverage_pct": round(metrics.coverage * 100),
+                "window_start": iso(metrics.start_ts),
             }
         return attrs | {
             "current_opening_pct": rounded(self._coordinator.room_opening_pct, 0),

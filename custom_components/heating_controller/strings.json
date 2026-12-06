@@ -483,6 +483,7 @@
           "saturated_pct": { "name": "Time saturated" },
           "trend_k_per_h": { "name": "Room trend" },
           "coverage_pct": { "name": "Data coverage" },
+          "window_start": { "name": "Window start" },
           "current_opening_pct": { "name": "Valve opening now" }
         }
       },

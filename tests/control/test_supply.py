@@ -4,6 +4,7 @@ from heating_controller.control.supply import (
     AT_LIMIT_PCT,
     OVER_PCT,
     SUPPLY_BUCKET_S,
+    SUPPLY_LOOKBACK_S,
     SUPPLY_WINDOW_S,
     RoomRating,
     SupplyMetrics,
@@ -91,6 +92,39 @@ def test_invalid_ticks_lower_coverage():
     assert _rate(window, now) is RoomSupply.NOT_RATED
 
 
+def test_window_reaches_back_over_pauses():
+    window = SupplyWindow()
+    # 3 h at 30 %, a 2 h pause, 2 h at 90 %: the window takes all 5 h valid.
+    now = _fill(
+        window,
+        T0,
+        7 * 3600,
+        lambda t: 30 if t < T0 + 3 * 3600 else None if t < T0 + 5 * 3600 else 90,
+        21,
+    )
+    m = window.metrics(now)
+    assert m.coverage == pytest.approx(1.0, abs=0.01)
+    assert m.opening_pct == pytest.approx((3 * 30 + 2 * 90) / 5, abs=0.5)
+    assert m.start_ts == T0
+    assert _rate(window, now) is not RoomSupply.NOT_RATED
+
+
+def test_window_takes_only_the_newest_valid_time():
+    window = SupplyWindow()
+    now = _fill(window, T0, 7 * 3600, lambda t: 100 if t < T0 + 2 * 3600 else 20, 21)
+    m = window.metrics(now)
+    assert m.opening_pct == pytest.approx(20)
+    assert m.start_ts == pytest.approx(now - SUPPLY_WINDOW_S, abs=SUPPLY_BUCKET_S)
+
+
+def test_window_reaches_back_at_most_lookback():
+    window = SupplyWindow()
+    now = _fill(window, T0, 9 * 3600, lambda t: 50 if t < T0 + 2 * 3600 else None, 21)
+    m = window.metrics(now)
+    assert m.coverage == pytest.approx(0.2, abs=0.02)
+    assert m.start_ts >= now - SUPPLY_LOOKBACK_S
+
+
 def test_trend_follows_room():
     window = SupplyWindow()
     now = _fill(window, T0, SUPPLY_WINDOW_S, 100, lambda t: 20 + 0.3 * (t - T0) / 3600)
@@ -110,10 +144,12 @@ def test_export_restore_keeps_window_and_drops_old():
     restored = SupplyWindow()
     restored.restore(data, now + 600)
     assert restored.metrics(now + 600).opening_pct == pytest.approx(70)
-    assert restored.metrics(now + 600).coverage < window.metrics(now).coverage
+    assert restored.metrics(now + 600).coverage == pytest.approx(
+        window.metrics(now).coverage
+    )
     later = SupplyWindow()
-    later.restore(data, now + SUPPLY_WINDOW_S + SUPPLY_BUCKET_S)
-    assert later.metrics(now + SUPPLY_WINDOW_S + SUPPLY_BUCKET_S).coverage == 0
+    later.restore(data, now + SUPPLY_LOOKBACK_S + SUPPLY_BUCKET_S)
+    assert later.metrics(now + SUPPLY_LOOKBACK_S + SUPPLY_BUCKET_S).coverage == 0
 
 
 def test_restore_drops_future_and_garbage():

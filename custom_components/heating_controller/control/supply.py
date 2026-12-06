@@ -3,10 +3,10 @@
 A TRV's opening is the output of its own controller, not a measurement of
 supply: it swings with the TRV's limit cycle, a second TRV can leave the
 first to carry the room alone, a throttled valve or air keeps it wide open.
-So a room is judged over a window of SUPPLY_WINDOW_S, longer than a TRV
-cycle, by its result: how far it is short of its target on average, whether
-its valves stood saturated for most of the window, and whether it still
-rises. The opening of a room is the mean of its TRVs weighted by their
+So a room is judged over a window of SUPPLY_WINDOW_S of valid time, longer
+than a TRV cycle, by its result: how far it is short of its target on
+average, whether its valves stood saturated for most of the window, and
+whether it still rises. The opening of a room is the mean of its TRVs weighted by their
 radiators' design output: a large radiator with reserve counts for more
 than a small one at its limit.
 
@@ -27,7 +27,9 @@ undersupplied or one is clearly short, down when none is short or at its
 limit and at least half are oversupplied.
 
 The window is kept in buckets of SUPPLY_BUCKET_S and can be stored: a restart
-leaves a gap, not an empty window.
+leaves a gap, not an empty window. Time that does not count (a pause of the
+room heating, the catch-up after it, a restart) stretches the window back,
+at most SUPPLY_LOOKBACK_S, so pauses do not leave it short of data.
 """
 
 from __future__ import annotations
@@ -38,7 +40,10 @@ from typing import Any
 
 from ..const import RoomSupply, SupplyReason
 
+# The window: this much valid time, the newest first, reaching back at most
+# SUPPLY_LOOKBACK_S.
 SUPPLY_WINDOW_S = 5 * 3600
+SUPPLY_LOOKBACK_S = 8 * 3600
 SUPPLY_BUCKET_S = 300
 # A tick stands for the time since the one before it, at most this long: a
 # longer gap (restart, stalled loop) is time nobody saw.
@@ -145,10 +150,12 @@ class SupplyMetrics:
     saturated_share: float | None
     # K per hour; None without enough valid time for a line.
     trend_c_per_h: float | None
+    # Start of the oldest bucket the window takes; None without valid time.
+    start_ts: float | None = None
 
 
 class SupplyWindow:
-    """A room's ticks over the last SUPPLY_WINDOW_S, in buckets."""
+    """A room's ticks over the last SUPPLY_LOOKBACK_S, in buckets."""
 
     def __init__(self) -> None:
         self._buckets: dict[float, _Bucket] = {}
@@ -185,7 +192,7 @@ class SupplyWindow:
             bucket.saturated_s += dt
 
     def _prune(self, now_ts: float) -> None:
-        oldest = now_ts - SUPPLY_WINDOW_S
+        oldest = now_ts - SUPPLY_LOOKBACK_S
         for start in [s for s in self._buckets if s + SUPPLY_BUCKET_S <= oldest]:
             del self._buckets[start]
 
@@ -194,14 +201,24 @@ class SupplyWindow:
     ) -> SupplyMetrics:
         """The window's means and the room's trend.
 
-        The trend only uses buckets that start at or after trend_since_ts:
-        after a step of the flow the room answers the new flow.
+        The window takes the newest buckets until SUPPLY_WINDOW_S of valid
+        time are in. The trend only uses buckets that start at or after
+        trend_since_ts: after a step of the flow the room answers the new
+        flow.
         """
         self._prune(now_ts)
-        buckets = [
-            b for b in self._buckets.values() if b.start_ts <= now_ts and b.valid_s
-        ]
-        valid_s = sum(b.valid_s for b in buckets)
+        seen = sorted(
+            (b for b in self._buckets.values() if b.start_ts <= now_ts and b.valid_s),
+            key=_start,
+            reverse=True,
+        )
+        buckets: list[_Bucket] = []
+        valid_s = 0.0
+        for bucket in seen:
+            if valid_s >= SUPPLY_WINDOW_S:
+                break
+            buckets.append(bucket)
+            valid_s += bucket.valid_s
         coverage = min(1.0, valid_s / SUPPLY_WINDOW_S)
         if not valid_s:
             return SupplyMetrics(coverage, None, None, None, None)
@@ -214,8 +231,9 @@ class SupplyWindow:
             opening_pct=sum(b.opening_s for b in buckets) / valid_s,
             saturated_share=sum(b.saturated_s for b in buckets) / valid_s,
             trend_c_per_h=_trend_c_per_h(
-                [b for b in buckets if b.start_ts >= trend_from]
+                sorted((b for b in buckets if b.start_ts >= trend_from), key=_start)
             ),
+            start_ts=buckets[-1].start_ts,
         )
 
     def export(self) -> dict[str, Any]:

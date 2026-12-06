@@ -3,24 +3,41 @@ from heating_controller.const import RoomSupply, SupplyReason
 from heating_controller.control.flow_feedback import (
     CATCH_UP_MAX_S,
     FEEDBACK_LIMIT_K,
-    STEP_LOCK_DOWN_S,
     STEP_LOCK_UP_S,
     FeedbackFreeze,
     FlowFeedback,
     TargetLimit,
 )
-from heating_controller.control.supply import RoomRating, SupplyMetrics
+from heating_controller.control.supply import (
+    SUPPLY_LOOKBACK_S,
+    RoomRating,
+    SupplyMetrics,
+)
 
 T0 = 1_800_000_000.0
 STEP = 1.0
 
 
-def _r(supply: RoomSupply, deficit: float = 0.3, room: str = "A") -> RoomRating:
-    return RoomRating(room, supply, SupplyMetrics(1.0, deficit, 50, 0.5, 0.0))
+def _r(
+    supply: RoomSupply,
+    deficit: float = 0.3,
+    room: str = "A",
+    start_ts: float | None = T0 - 5 * 3600,
+) -> RoomRating:
+    return RoomRating(room, supply, SupplyMetrics(1.0, deficit, 50, 0.5, 0.0, start_ts))
+
+
+def _down(start_ts: float, other_start_ts: float | None = None) -> list[RoomRating]:
+    """Down vote with the rooms' windows starting at the given times."""
+    other = start_ts if other_start_ts is None else other_start_ts
+    return [
+        _r(RoomSupply.OVERSUPPLIED, room="A", start_ts=start_ts),
+        _r(RoomSupply.SUPPLIED, room="B", start_ts=other),
+    ]
 
 
 UP = [_r(RoomSupply.UNDERSUPPLIED, room="A"), _r(RoomSupply.UNDERSUPPLIED, room="B")]
-DOWN = [_r(RoomSupply.OVERSUPPLIED, room="A"), _r(RoomSupply.SUPPLIED, room="B")]
+DOWN = _down(T0 - 5 * 3600)
 HOLD = [_r(RoomSupply.SUPPLIED, room="A")]
 
 
@@ -56,12 +73,45 @@ def test_lock_holds_own_direction_only():
     assert feedback.locked_until_ts(T0 + 60) == T0 + STEP_LOCK_UP_S
     _update(feedback, UP, T0 + STEP_LOCK_UP_S)
     assert feedback.feedback_k == 2.0
-    _update(feedback, DOWN, T0 + STEP_LOCK_UP_S + 60)
+    # Down stays open after a step up.
+    step_ts = T0 + STEP_LOCK_UP_S + 60
+    _update(feedback, DOWN, step_ts)
     assert feedback.feedback_k == 1.0
-    _update(feedback, DOWN, T0 + STEP_LOCK_UP_S + STEP_LOCK_DOWN_S)
-    assert feedback.feedback_k == 1.0
-    _update(feedback, DOWN, T0 + STEP_LOCK_UP_S + 60 + STEP_LOCK_DOWN_S)
-    assert feedback.feedback_k == 0.0
+    # Up is open again right after a step down.
+    _update(feedback, UP, step_ts + 60)
+    assert feedback.feedback_k == 2.0
+
+
+def test_down_waits_for_windows_after_the_step():
+    feedback = FlowFeedback()
+    _update(feedback, DOWN, T0)
+    assert feedback.feedback_k == -1.0
+    # Hours later, but one room's window still reaches back before the step.
+    later = T0 + 6 * 3600
+    _update(feedback, _down(T0 + 60, other_start_ts=T0 - 600), later)
+    assert feedback.feedback_k == -1.0
+    assert feedback.locked_sign(later) == -1
+    assert feedback.locked_until_ts(later) is None
+    # Both windows start after the step: the next step down goes.
+    _update(feedback, _down(T0 + 60), later + 60)
+    assert feedback.feedback_k == -2.0
+
+
+def test_down_lock_ends_after_lookback():
+    feedback = FlowFeedback()
+    _update(feedback, DOWN, T0)
+    stale = _down(T0 - 600)
+    _update(feedback, stale, T0 + SUPPLY_LOOKBACK_S - 60)
+    assert feedback.feedback_k == -1.0
+    _update(feedback, stale, T0 + SUPPLY_LOOKBACK_S)
+    assert feedback.feedback_k == -2.0
+
+
+def test_down_lock_without_rated_rooms():
+    feedback = FlowFeedback()
+    _update(feedback, DOWN, T0)
+    feedback.update([], STEP, T0 + 3600)
+    assert feedback.locked_sign(T0 + 3600) == -1
 
 
 def test_limit_of_feedback_and_target():
@@ -74,7 +124,7 @@ def test_limit_of_feedback_and_target():
     assert feedback.feedback_k == 0.0
     _update(feedback, DOWN, T0 + 60, limit=TargetLimit.UPPER)
     assert feedback.feedback_k == -1.0
-    _update(feedback, DOWN, T0 + 60 + STEP_LOCK_DOWN_S, limit=TargetLimit.LOWER)
+    _update(feedback, _down(T0 + 120), T0 + 3600, limit=TargetLimit.LOWER)
     assert feedback.feedback_k == -1.0
 
 

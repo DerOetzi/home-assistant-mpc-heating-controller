@@ -618,10 +618,12 @@ rooms in their surplus buffer).
 `sensor.<room>_supply` judges how the flow serves the room by what the room does, not by
 the TRVs' momentary opening (that is the output of the TRV's own controller: it swings with
 its limit cycle, a second TRV can leave the first to carry the room alone, a throttled valve
-or air keeps it wide open). Every minute adds to a window of the last **5 hours** (longer
-than a TRV cycle), kept in 5-minute buckets and stored with the hub: a restart leaves a gap,
-not an empty window. A minute counts only with heat at the valves, the room's opening and a
-fresh room sensor.
+or air keeps it wide open). Every minute adds to a window of **5 hours of valid time**
+(longer than a TRV cycle), the newest first, kept in 5-minute buckets and stored with the
+hub. A minute counts only with heat at the valves, the room's opening and a fresh room
+sensor. Time that does not count (a pause of the room heating and the catch-up after it, a
+restart) stretches the window back, at most **8 hours**: a morning with a hot-water charge
+and several defrosts still leaves enough data to rate.
 
 - **Opening** of the room: the mean of its TRVs' openings, weighted by their radiators'
   design output at the reference temperatures, so a large radiator with reserve counts for
@@ -649,7 +651,8 @@ sits at the radiator and reads warm while it heats.
 
 Oversupplied is the usual state of most rooms, not a fault. Attributes: `reason`,
 `deficit_c`, `opening_pct`, `saturated_pct`, `trend_k_per_h`, `coverage_pct` (window
-means), `current_opening_pct`, `current_flow_temperature_c`. It covers every room, lead room
+means; coverage = valid time over 5 hours), `window_start` (start of the oldest bucket the
+window takes), `current_opening_pct`, `current_flow_temperature_c`. It covers every room, lead room
 or not; only the flow lead rooms vote (see *Flow control*).
 
 ### Heating season
@@ -693,8 +696,10 @@ works out:
   - else **down** (−1) when at least half of the rated ones are oversupplied;
   - else hold.
   - Each vote that holds moves `feedback_k` by one actuator step. After a step its own
-    direction rests (up 2 hours, down 3), the other stays open: the rooms answer a step
-    only over hours, a wrong step must stay correctable. There is no drift back to zero:
+    direction rests, the other stays open: the rooms answer a step only over hours, a wrong
+    step must stay correctable. Up rests 2 hours. Down rests until the window of every
+    rated flow lead room starts after the step (at most 8 hours): the next step down is
+    judged on the lowered flow alone, not on hours from before it. There is no drift back to zero:
     the value stays while the rooms are supplied.
   - Limited to ±3 K. No step that the target limits would cut off anyway.
   - **Frozen** (no step) while *Write flow* is off, the heat source does not heat or is
@@ -719,7 +724,8 @@ works out:
   `boost_room`.
 - *Flow feedback* attributes: `vote` (+1 / 0 / −1), `rooms` (lead room names per supply
   state), `feedforward_flow_c`, `frozen`, `frozen_reason`, `locked_direction` (+1 / −1 while
-  a step's lock holds that direction back, else 0), `locked_until`, `catch_up_until` /
+  a step's lock holds that direction back, else 0), `locked_until` (end of an up lock;
+  empty for down, whose end depends on the rooms' windows), `catch_up_until` /
   `catch_up_reason` (end and cause of a running catch-up, else empty), `last_change`.
 - **Measured correction** `measured_correction_k` (offset mode): how far the heat source
   really lands off its effective curve (curve plus offset). Measured flow minus effective

@@ -49,8 +49,8 @@ purpose-built Lovelace card operates it.
   `_boost_flow_temperature` carries the recovery flow while the room recovers after its
   setpoint went up, 0 otherwise. Hold and recovery flow use the same design spread as the
   valve power the factors are learned from. See [docs/mpc-guide.md](docs/mpc-guide.md).
-- **Supply per room** — `sensor.<room>_supply` judges over the last 5 hours how the flow
-  serves the room, by its result rather than by the TRVs' momentary output: undersupplied
+- **Supply per room** — `sensor.<room>_supply` judges over the last 5 hours of valid time
+  (reaching back at most 8 hours) how the flow serves the room, by its result rather than by the TRVs' momentary output: undersupplied
   (short on average, valves saturated most of the time, not rising), at limit (valves high
   on average: no reserve), supplied, oversupplied (valves low, room at target), gains (well
   above target), radiator not heating, or not rated with a reason (window open, frost

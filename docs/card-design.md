@@ -113,7 +113,7 @@ override they fall back to a generic "On"/"Off".
 
 ## Supply
 
-This row shows how the flow served this room over the last 5 hours
+This row shows how the flow served this room over the last 5 hours of valid time
 (`sensor.<room>_supply`, see the guide), with the room's mean valve opening:
 
 | Shown value | Meaning |
@@ -220,7 +220,7 @@ translation key.
   flow in bold (or the boost room).
 - **Calculation:** feedforward + feedback = lead target, beside a boost. Right below, the
   **feedback**: the lead rooms' vote (up, down, hold), the rooms undersupplied, at their
-  limit and oversupplied, a running lock with its direction and time left, freeze and
+  limit and oversupplied, a running lock with its direction and time left (a down lock has no fixed end), freeze and
   catch-up, the last change, and a
   reset button (asks first). Under **control**: curve + measured correction = base (what the
   heat source gives without offset), target − base = need, rounded up to the offset. The

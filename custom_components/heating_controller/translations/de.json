@@ -483,6 +483,7 @@
           "saturated_pct": { "name": "Zeit gesättigt" },
           "trend_k_per_h": { "name": "Raumtrend" },
           "coverage_pct": { "name": "Datenabdeckung" },
+          "window_start": { "name": "Fensterbeginn" },
           "current_opening_pct": { "name": "Ventilöffnung jetzt" }
         }
       },
