@@ -325,8 +325,8 @@ export class HeatingControllerCard extends HTMLElement {
       : null;
     chip.hidden = !presented;
     chip.className = `supply-chip ${presented?.state ?? ""}`;
-    chip.textContent = presented?.label ?? "";
-    chip.title = presented?.title ?? "";
+    chip.textContent = presented?.name ?? "";
+    chip.title = [presented?.title, presented?.meansSince].filter(Boolean).join(" · ");
 
     // Only while the automation is blocked -- an always-visible button would
     // suggest there is something to do when there isn't.

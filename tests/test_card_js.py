@@ -478,7 +478,7 @@ def test_supply_presentation_survives_an_unknown_status(ctx) -> None:
         (
             "oversupplied",
             "{opening_pct: 34.4}",
-            "Oversupplied 34 %",
+            "Oversupplied",
             None,
         ),
         ("at_limit", "{opening_pct: null}", "At limit", None),
@@ -491,16 +491,52 @@ def test_supply_presentation_survives_an_unknown_status(ctx) -> None:
     ],
 )
 def test_supply_chip(ctx, status: str, attributes: str, label: str, title) -> None:
-    """The header chip: state and opening; not rated with its reason."""
+    """The chip: the state alone; not rated with its reason in the title."""
     result = _json(
         ctx,
         'supplyChip({locale: {language: "en"}}, '
         f'{{state: "{status}", attributes: {attributes}}}, "Not rated")',
     )
     assert result["state"] == status
-    assert result["label"] == label
+    assert result["name"] == label
     if title:
         assert result["title"].startswith(title)
+
+
+@pytest.mark.parametrize(
+    ("status", "attributes", "mean"),
+    [
+        (
+            "at_limit",
+            '{deficit_c: 0.21, window_start: "2026-12-06T12:00:00+01:00"}',
+            "Ø −0,2 K seit 12:00",
+        ),
+        ("supplied", "{deficit_c: -0.27}", "Ø +0,3 K"),
+        ("supplied", "{deficit_c: 0.04}", "Ø ±0,0 K"),
+        ("supplied", "{deficit_c: null}", None),
+        ("not_rated", "{deficit_c: 0.5}", None),
+        ("brand_new", "{deficit_c: 0.5}", None),
+    ],
+)
+def test_supply_mean(ctx, status: str, attributes: str, mean) -> None:
+    """The room's mean distance to target, room minus target, with the window start."""
+    result = _json(
+        ctx,
+        'supplyMean({locale: {language: "de"}}, '
+        f'{{state: "{status}", attributes: {attributes}}})',
+    )
+    # The test runtime may lack Intl: either decimal sign.
+    assert (result.replace(".", ",") if result else result) == mean
+
+
+def test_supply_chip_and_presentation_carry_the_mean(ctx) -> None:
+    obj = '{state: "at_limit", attributes: {opening_pct: 97, deficit_c: 0.21}}'
+    chip = _json(ctx, f'supplyChip({{locale: {{language: "en"}}}}, {obj})')
+    assert chip["mean"].replace(",", ".") == "Ø −0.2 K"
+    assert chip["means"].replace(",", ".") == "Ø 97 % · −0.2 K"
+    assert chip["name"] == "At limit"
+    shown = _json(ctx, f'supplyPresentation({{locale: {{language: "en"}}}}, {obj})')
+    assert shown["value"].replace(",", ".") == "At limit · 97 % · Ø −0.2 K"
 
 
 def test_supply_chip_is_null_for_an_unknown_status(ctx) -> None:
@@ -929,7 +965,7 @@ function room(d, name, area, o) {
   S['binary_sensor.' + d + '_win'] = {entity_id: 'binary_sensor.' + d + '_win', state: o.win ? 'on' : 'off', attributes: {}};
   add(d, 'room_temperature', 'sensor.' + d + '_t', o.t);
   add(d, 'target_temperature', 'sensor.' + d + '_target', o.soll);
-  add(d, 'supply', 'sensor.' + d + '_supply', o.supply, {opening_pct: o.dem, reason: o.reason});
+  add(d, 'supply', 'sensor.' + d + '_supply', o.supply, {opening_pct: o.dem, reason: o.reason, deficit_c: o.deficit, window_start: '2026-12-06T12:00:00+01:00'});
   var valves = {}, targets = {};
   o.valves.forEach(function (v, i) {
     var id = 'climate.' + d + i;
@@ -952,7 +988,7 @@ function room(d, name, area, o) {
   add(d, 'additional_heat', 'sensor.' + d + '_ah', 85,
       {profile_determined: [true, false], sun_determined: {s: true}, residual_rms_w: 44});
 }
-room('wz', 'Wohnzimmer', 'a1', {mode: 'comfort', t: 21.2, soll: 21.5, supply: 'undersupplied', dem: 92, gh: 41.3, h: 41.3, b: 0, valves: [95, 88], uas: 'learned'});
+room('wz', 'Wohnzimmer', 'a1', {mode: 'comfort', t: 21.2, soll: 21.5, supply: 'undersupplied', dem: 92, deficit: 0.3, gh: 41.3, h: 41.3, b: 0, valves: [95, 88], uas: 'learned'});
 room('ka', 'Katharina', 'a2', {mode: 'eco', t: 20.8, soll: 21, supply: 'not_rated', reason: 'window_open', dem: 0, gh: 30, h: 33.4, b: 44.2, valves: [20], uas: 'drift', gate: true, win: true, rnh: true});
 add('flow', 'hold_flow_curves', 'sensor.curves', 'ok', {rooms: [{name: 'Wohnzimmer', lead: true}, {name: 'Katharina', lead: false}]});
 add('flow', 'flow_target', 'sensor.soll', 41.3, {source: 'lead', room: 'Wohnzimmer'});
@@ -1000,7 +1036,10 @@ def test_rooms_card_renders_every_view(ctx, view) -> None:
     assert html.index("Wohnzimmer") < lead < html.index("</td>", lead)
     assert ">Leitraum<" in html
     if view == "supply":
-        assert 'class="chip undersupplied">Unterversorgt 92 %' in html
+        # The chip names the state; opening and distance, both window means, below.
+        assert 'class="chip undersupplied">Unterversorgt<' in html
+        assert re.search(r'class="sub">Ø 92 % · −0[.,]3 K<', html)
+        assert re.search(r'title="[^"]*Ø −0[.,]3 K seit 12:00"', html)
         assert 'class="flow-room"' in html and 'class="muted"' in html
         assert ">44.2\u00a0°C<" in html or ">44,2\u00a0°C<" in html
         # The target opens the room's target temperature.

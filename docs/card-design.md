@@ -49,9 +49,11 @@ blocked (manually overridden); tapping the header itself expands or collapses th
 While a radiator stays cold although its valve is open (`binary_sensor.<room>_radiator_not_heating`,
 see the MPC guide's "Radiator check"), an amber radiator icon shows in the header, collapsed
 or not; its tooltip names the TRVs and tapping it opens that sensor.
-A coloured **supply chip** under the subtitle, collapsed or not, shows the room's supply with its
-mean valve opening (see "Supply" below): red undersupplied or radiator not heating, amber at
+A coloured **supply chip** under the subtitle, collapsed or not, shows the room's supply, the
+state alone (see "Supply" below): red undersupplied or radiator not heating, amber at
 limit, green supplied, blue oversupplied, outlined grey gains or not rated (the reason in the tooltip).
+The tooltip also gives what it rests on, mean valve opening and mean distance to the target over
+the window ("Ø 97 % · −0.2 K since 12:00").
 Tapping it opens `sensor.<room>_supply`.
 
 **Header values** (always visible): the room's own temperature, followed by any extra
@@ -114,7 +116,9 @@ override they fall back to a generic "On"/"Off".
 ## Supply
 
 This row shows how the flow served this room over the last 5 hours of valid time
-(`sensor.<room>_supply`, see the guide), with the room's mean valve opening:
+(`sensor.<room>_supply`, see the guide), with the room's mean valve opening and its mean distance
+to the target over that window, room minus target ("At limit · 97 % · Ø −0.2 K since 12:00"):
+the judgement rests on these means, not on the temperature right now.
 
 | Shown value | Meaning |
 |---|---|
@@ -178,7 +182,10 @@ rooms follow `rooms:` (device ids or names), then the integration's own order. T
 between three views; the last one picked is kept in the browser.
 
 - **Supply:** mode icon (a dot marks a flow lead room), actual and target temperature,
-  supply judgement with mean opening (tooltip: hint or reason), hold flow with gate (dimmed
+  supply judgement as a chip with the state alone (tooltip: hint or reason) and below it,
+  small, what it rests on: mean opening and mean distance to the target over the window
+  ("Ø 97 % · −0.2 K"; the window start in the tooltip; the chip wraps where the tile is
+  narrow), hold flow with gate (dimmed
   while the gate is closed, highlighted for the room that sets the flow), hold flow and
   boost flow ("–" while no boost is needed). Behind the room name (in every view) a
   thermometer marks the lead room that sets the flow right now ("Lead room") and an arrow

@@ -35,7 +35,7 @@ Umgesetzt: Neustart A (15.11., Kapazität 1a–1c, Umbau TRV-Ansteuerung 2a–2g
 | 1d | Kapazität beobachten | läuft, Daten ab Neustart A |
 | 3 | Restpunkte Neustart B | sofort |
 | 4a | Gewinne auswerten | parallel, kein Code |
-| 5 | Boiler-Modus TRV (~01.12.) | Z2M 2.15.0 da, kein anderer Neustart in den 3 Tagen davor |
+| 5 | Boiler-Modus TRV: umgestellt 06.12., Vergleich offen | Tagesauswertungen ab 07.12. |
 | 4b, 4c | Gewinne im Lerner, Vorsteuerung mit Gewinnen + Boost, Neustart C | Nutzer hat 4a freigegeben, 3 läuft stabil |
 | 6 | Ladeplan | nur wenn Nutzer nach 6a Bedarf bestätigt |
 | 7 | Simulationen | nach 4c und Nutzer-Okay |
@@ -111,7 +111,7 @@ Doku: `mpc-guide.md` „Gains and sun", „Flow control"; Offset-Empfehlung neu 
 
 ## 5. Boiler-Modus TRV (~01.12.)
 
-Nach Z2M 2.15.0 (Schreib-Fix `heating_system_mode` UINT8) alle 13 `select.heizung_*_heating_system_mode` auf `default_heating`. Nur nach Nutzer-Okay. Danach Takten und Raumfehler je TRV gegen Tage davor. Danach `radiator_covered` neu bewerten: läuft Auto-Offset-Nachlauf (Rebekka) weiter, alle freiliegenden TRVs mit Raumsensor gleichzeitig auf an.
+Umgestellt 06.12. 21:05 (Z2M 2.14.4): alle 13 `select.heizung_*_heating_system_mode` auf `default_heating`. Offen: Takten und Raumfehler je TRV gegen Tage davor (Tagesauswertung ab 07.12.). Danach `radiator_covered` neu bewerten: läuft Auto-Offset-Nachlauf (Rebekka) weiter, alle freiliegenden TRVs mit Raumsensor gleichzeitig auf an.
 
 ## Beobachten (laufend, Tagesauswertung)
 

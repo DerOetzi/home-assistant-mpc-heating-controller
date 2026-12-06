@@ -16,7 +16,7 @@
 // Individual builders take only the slice they need.
 
 import { MODE_COLORS, MODE_ICONS } from "./const.js";
-import { num, localeOf, isOn } from "./format.js";
+import { num, fixed, localeOf, isOn } from "./format.js";
 import { t } from "./translations.js";
 
 // The modes are one choice, not three switches, so they are rendered as a
@@ -249,23 +249,58 @@ const SUPPLY_VERDICTS = {
 };
 const SUPPLY_WARN = new Set(["undersupplied", "radiator_not_heating"]);
 
-// Returns { state, label, title } for a supply chip, or null for an unknown
-// state. Rated: state and mean valve opening; not rated: notRatedLabel, why
-// in the title.
+// What the rating rests on, as means over the window: with withOpening the
+// valve opening, then the room's distance to its target (room minus target),
+// and with withTime the window start ("Ø 97 % · −0,2 K since 12:00"). null if
+// not rated or nothing known. The window start keeps the time of the Home
+// Assistant zone.
+export const supplyMean = (hass, stateObj, withOpening = false, withTime = true) => {
+  const state = stateObj?.state;
+  if (!(state in SUPPLY_VERDICTS) || state === "not_rated") return null;
+  const locale = localeOf(hass);
+  const { deficit_c: deficit, opening_pct: opening, window_start: start } =
+    stateObj.attributes ?? {};
+  const parts = [];
+  if (withOpening && opening !== null && opening !== undefined && Number.isFinite(Number(opening))) {
+    parts.push(`${num(opening, 0, locale)} %`);
+  }
+  const value = Number.parseFloat(deficit);
+  if (deficit !== null && deficit !== undefined && Number.isFinite(value)) {
+    const offset = -value;
+    const sign = Math.round(offset * 10) === 0 ? "±" : offset < 0 ? "−" : "+";
+    parts.push(`${sign}${fixed(Math.abs(offset), 1, locale)} K`);
+  }
+  if (!parts.length) return null;
+  const time =
+    withTime && typeof start === "string" ? start.match(/T(\d{2}:\d{2})/)?.[1] : null;
+  const shown = parts.join(" · ");
+  return time
+    ? t(hass, "supply_mean_since", { value: shown, time })
+    : t(hass, "supply_mean", { value: shown });
+};
+
+// Returns { state, name, title, mean, means, meansSince } for a supply chip,
+// or null for an unknown state. name: the state alone (not rated:
+// notRatedLabel, why in the title). The means it rests on, see supplyMean:
+// mean the distance to target with the window start, means opening and
+// distance (a short line under the chip), meansSince both with the start.
 export const supplyChip = (hass, stateObj, notRatedLabel = "–") => {
   const state = stateObj?.state;
   if (!(state in SUPPLY_VERDICTS)) return null;
-  const { reason, opening_pct: opening } = stateObj.attributes ?? {};
-  const percent =
-    opening !== null && opening !== undefined && Number.isFinite(Number(opening))
-      ? ` ${num(opening, 0, localeOf(hass))} %`
-      : "";
-  const label = state === "not_rated" ? notRatedLabel : `${t(hass, `supply_${state}`)}${percent}`;
+  const { reason } = stateObj.attributes ?? {};
+  const name = state === "not_rated" ? notRatedLabel : t(hass, `supply_${state}`);
   const title =
     state === "not_rated" && reason
       ? `${t(hass, "supply_not_rated")}: ${t(hass, `supply_reason_${reason}`)}`
       : t(hass, `supply_hint_${state}`);
-  return { state, label, title };
+  return {
+    state,
+    name,
+    title,
+    mean: supplyMean(hass, stateObj),
+    means: supplyMean(hass, stateObj, true, false),
+    meansSince: supplyMean(hass, stateObj, true),
+  };
 };
 
 // Returns { value, verdict, hint } for the supply row; the caller renders it
@@ -283,6 +318,8 @@ export const supplyPresentation = (hass, stateObj) => {
   } else if (opening !== null && opening !== undefined) {
     value += ` · ${num(opening, 0, localeOf(hass))} %`;
   }
+  const mean = supplyMean(hass, stateObj);
+  if (mean) value += ` · ${mean}`;
   if (SUPPLY_WARN.has(status)) value += " ⚠";
   return {
     value,

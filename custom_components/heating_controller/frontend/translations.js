@@ -45,7 +45,10 @@ export const TRANSLATIONS = {
     supply_reason_insufficient_data: "too little data",
     supply_hint_undersupplied:
       "Valves saturated, the room below target and not rising – the flow is too low",
-    supply_hint_at_limit: "Valves open wide – the room holds, without reserve for less flow",
+    supply_hint_at_limit:
+      "Valves open wide, room not above target on average – it holds, without reserve for less flow",
+    supply_mean: "Ø {value}",
+    supply_mean_since: "Ø {value} since {time}",
     supply_hint_supplied: "Valves in the middle – the current flow suits this room",
     supply_hint_oversupplied: "Valves low at the target – this room would get by on less flow",
     supply_hint_gains: "Well above target from other heat – says nothing about the flow",
@@ -359,7 +362,10 @@ export const TRANSLATIONS = {
     supply_reason_insufficient_data: "zu wenig Daten",
     supply_hint_undersupplied:
       "Ventile gesättigt, Raum unter Soll und steigt nicht – Vorlauf zu niedrig",
-    supply_hint_at_limit: "Ventile weit offen – Raum hält, ohne Reserve für weniger Vorlauf",
+    supply_hint_at_limit:
+      "Ventile weit offen, Raum im Mittel nicht über Soll – hält, ohne Reserve für weniger Vorlauf",
+    supply_mean: "Ø {value}",
+    supply_mean_since: "Ø {value} seit {time}",
     supply_hint_supplied: "Ventile im Mittelfeld – jetziger Vorlauf passt",
     supply_hint_oversupplied: "Ventile niedrig am Soll – Raum käme mit weniger Vorlauf aus",
     supply_hint_gains: "Deutlich über Soll durch Fremdwärme – sagt nichts über den Vorlauf",

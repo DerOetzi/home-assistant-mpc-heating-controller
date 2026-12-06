@@ -79,6 +79,8 @@ const ROOMS_STYLES = `
      card background. */
   .chip.gains, .chip.not_rated { color: var(--secondary-text-color); background: none;
     box-shadow: inset 0 0 0 1px var(--divider-color, #9e9e9e); }
+  /* What the rating rests on, under the chip. */
+  .sub { display: block; font-size: 0.75em; color: var(--secondary-text-color); }
   .valves { display: inline-flex; gap: 10px; justify-content: flex-end; }
   .valve { display: inline-grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 4.2em;
     text-align: left; }
@@ -117,7 +119,8 @@ const stackStyles = (view) => {
     ${table} td[data-label]:not(:first-child):not(.multi-valve)::before { content: attr(data-label); display: block;
       font-size: 0.75em; color: var(--secondary-text-color); }
     ${table} .valves { justify-content: flex-start; flex-wrap: wrap; }
-    ${table} .chip { display: inline-block; }
+    ${table} .chip { display: inline-block; min-width: 0; max-width: 100%;
+      white-space: normal; }
     ${table} tr.other-floor, ${table}.floor-tabbed tr.floor { display: none; }
     .floor-tabs.view-${view} { display: flex; }
     ${table} .marker .label { display: inline; }
@@ -400,10 +403,15 @@ export class HeatingControllerRoomsCard extends HTMLElement {
     const locale = localeOf(hass);
     const supply = roles.supply;
     const presented = supplyChip(hass, supply);
+    // The chip names the state; the means it rests on go below it.
+    const means = presented?.means
+      ? `<span class="sub">${escapeHtml(presented.means)}</span>`
+      : "";
     const chip = presented
-      ? `<span class="chip ${presented.state}">${presented.label}</span>`
+      ? `<span class="chip ${presented.state}">${presented.name}</span>${means}`
       : "–";
-    const title = presented?.title ?? "";
+    // The window start only in the tooltip: the line under the chip stays short.
+    const title = [presented?.title, presented?.mean].filter(Boolean).join(" · ");
     const gateClosed = Boolean(roles.gatedHold?.attributes?.flow_gate_closed);
     const isFlowRoom = context.flowRoom === room.name;
     const boost = Number.parseFloat(roles.boost?.state);
