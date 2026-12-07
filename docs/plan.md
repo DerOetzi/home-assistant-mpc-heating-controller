@@ -35,7 +35,7 @@ Umgesetzt: Neustart A (15.11., Kapazität 1a–1c, Umbau TRV-Ansteuerung 2a–2g
 | 1d | Kapazität beobachten | läuft, Daten ab Neustart A |
 | 3 | Restpunkte Neustart B | sofort |
 | 4a | Gewinne auswerten | parallel, kein Code |
-| 5 | Boiler-Modus TRV: umgestellt 06.12., Vergleich offen | Tagesauswertungen ab 07.12. |
+| 5 | Test Boiler-Modus TRV | läuft 06.12.–13.12., dann Nutzer entscheiden lassen |
 | 4b, 4c | Gewinne im Lerner, Vorsteuerung mit Gewinnen + Boost, Neustart C | Nutzer hat 4a freigegeben, 3 läuft stabil |
 | 6 | Ladeplan | nur wenn Nutzer nach 6a Bedarf bestätigt |
 | 7 | Simulationen | nach 4c und Nutzer-Okay |
@@ -54,7 +54,6 @@ Wenige Tage, Moduswechsel selten (nur Dani, Urlaub) — Ergebnis eher Plausibili
 
 ## 3. Restpunkte Neustart B
 
-- `radiator_covered` für Wohnzimmer groß einschalten (Nutzer).
 - Nutzer zeigen, was `current_temperature` am TRV mit externem Raumsensor anzeigt.
 
 ## 4. Gewinne und Sonne
@@ -109,9 +108,17 @@ Tests: Haltevorlauf sinkt bei G = 200 W; Boost mit Gewinnen niedriger; Sonnenque
 
 Doku: `mpc-guide.md` „Gains and sun", „Flow control"; Offset-Empfehlung neu bewerten.
 
-## 5. Boiler-Modus TRV (~01.12.)
+## 5. Test Boiler-Modus TRV (06.12.–13.12.)
 
-Umgestellt 06.12. 21:05 (Z2M 2.14.4): alle 13 `select.heizung_*_heating_system_mode` auf `default_heating`. Offen: Takten und Raumfehler je TRV gegen Tage davor (Tagesauswertung ab 07.12.). Danach `radiator_covered` neu bewerten: läuft Auto-Offset-Nachlauf (Rebekka) weiter, alle freiliegenden TRVs mit Raumsensor gleichzeitig auf an.
+Alle 13 `select.heizung_*_heating_system_mode` seit 06.12. 22:42 `boiler_heating` (davor 21:05–22:42 `default_heating`, davor `auto_system` mit `heat_available` stets an). Laut Danfoss kappt Boiler-Modus Wärmeanforderung an Kessel (`heat_required`) bei Raum > Soll −0,5 K; Wirkung aufs Ventil undokumentiert. Issue Z2M #33483 berichtet schnellere Reaktion und schnelleres Schließen am Soll.
+
+Tagesauswertung je Raum, Testnächte gegen Nächte 01.–06.12.:
+- Ventilöffnung um Soll: fällt sie knapp über Soll auf 0, öffnet sie wieder erst unter Soll −0,5 K (Zweipunkt)?
+- Takten je TRV, Raumfehler (Raumsensor gegen Soll), Überschwingen nach Aufheizen.
+- `heat_required` je TRV mit Ventilöffnung vergleichen.
+- Vorlauf: `feedback_k`, Pendeln; UA-/Kapazitäts-Lernstatus (Demand-basiert) auf Ausreißer.
+
+Am 13.12. Ergebnis an Nutzer, Entscheidung `boiler_heating` oder `default_heating` (alle TRVs gleich) in `entscheidungen.md`. Zurück: alle 13 Selects auf `default_heating`.
 
 ## Beobachten (laufend, Tagesauswertung)
 
