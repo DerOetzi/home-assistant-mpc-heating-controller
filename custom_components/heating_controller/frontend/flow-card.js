@@ -31,7 +31,12 @@ const FLOW_STYLES = `
     color: var(--error-color, #db4437); }
   .warn ha-icon { --mdc-icon-size: 16px; }
   .big { display: flex; align-items: center; gap: 12px; margin: 8px 0 4px; }
+  .big .head { display: grid; justify-items: start; }
   .big .value { font-size: 2em; font-weight: 400; cursor: pointer; white-space: nowrap; }
+  .big .bump {
+    display: grid; font-size: 0.7em; line-height: 1.25; opacity: 0.7;
+    color: var(--secondary-text-color); white-space: nowrap;
+  }
   .big .source { display: grid; gap: 2px; min-width: 0; color: var(--secondary-text-color); }
   .big .rooms { font-size: 0.85em; }
   .big .rooms b { font-weight: 500; color: var(--primary-text-color); }
@@ -252,9 +257,15 @@ export class HeatingControllerFlowCard extends HTMLElement {
     const value = Number.isFinite(Number.parseFloat(roles.target.state))
       ? `${this._n(roles.target.state)} °C`
       : this._state(roles.target);
-    return `<div class="big"><span class="value" data-entity="${escapeHtml(
+    // The heat source adds its raise around 0 °C on top by itself: only a note.
+    const bump = Number(attrs.curve_bump_k ?? 0);
+    const bumpNote =
+      Number.isFinite(bump) && bump >= 0.05
+        ? `<span class="bump"><span>${t(hass, "flow_bump_note")}</span><span>${this._k(bump)}</span></span>`
+        : "";
+    return `<div class="big"><span class="head"><span class="value" data-entity="${escapeHtml(
       roles.target.entity_id
-    )}">${value}</span><span class="source"><span>${sourceText}</span>${
+    )}">${value}</span>${bumpNote}</span><span class="source"><span>${sourceText}</span>${
       roomsText ? `<span class="rooms">${roomsText}</span>` : ""
     }</span></div>`;
   }
@@ -339,7 +350,7 @@ export class HeatingControllerFlowCard extends HTMLElement {
       `<div class="chain">${
         need === null
           ? this._term(roles.target, t(hass, "flow_lead_target"), this._c(target))
-          : `${this._term(roles.target, t(hass, "flow_target_short"), this._c(target))}${op("−")}${this._term(
+          : `${this._term(roles.target, t(hass, "flow_lead_target"), this._c(target))}${op("−")}${this._term(
               roles.target,
               t(hass, "flow_base"),
               this._c(curve + correction)

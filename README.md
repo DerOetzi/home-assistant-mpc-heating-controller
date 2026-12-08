@@ -157,7 +157,10 @@ hot-water charge may raise the flow. The flow threshold replaces the hub's thres
 entity: in offset mode the curve's warm end (*Flow threshold effective*), in setpoint mode
 a number on the device. The target never drops below it. In offset mode the offset is
 computed against the curve plus a slowly learned *measured correction* (measured flow
-against curve plus offset), so a heat source that lands off its curve still gets the flow. *Write flow* starts off: the device computes and shows *Flow target* and
+against curve plus offset), so a heat source that lands off its curve still gets the flow.
+The heat source's raise around 0 °C stays out of target and offset, the heat source adds
+it on top by itself (it covers the flow lost to defrosting); the measured correction
+compares against what the heat source aims at, raise included. *Write flow* starts off: the device computes and shows *Flow target* and
 *Actuator target* but writes nothing until switched on. See
 [Flow control](docs/mpc-guide.md#flow-control). *Heating curve recommendation cold* /
 *warm* report the curve points the flow lead rooms need (hold flow at comfort with the

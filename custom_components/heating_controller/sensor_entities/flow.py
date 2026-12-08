@@ -39,7 +39,8 @@ class _FlowTemperatureSensor(FlowEntity, SensorEntity):
 
 
 class FlowCurveSensor(_FlowTemperatureSensor):
-    """The heat source's curve at the current outdoor value, no offset."""
+    """The base: the curve's straight line at the current outdoor value, no
+    offset, no raise around 0 °C (attribute `bump_k`)."""
 
     _attr_translation_key = "flow_curve"
 
@@ -49,6 +50,10 @@ class FlowCurveSensor(_FlowTemperatureSensor):
     @property
     def native_value(self) -> float | None:
         return self._flow.curve_flow_c
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"bump_k": round(self._flow.bump_k, 2)}
 
 
 class FlowEffectiveCurveSensor(_FlowTemperatureSensor):
@@ -104,6 +109,8 @@ class FlowTargetSensor(_FlowTemperatureSensor):
             "feedforward_flow_c": lead.value_c,
             "room": lead.room,
             "feedback_k": hub.flow_feedback.feedback_k,
+            "curve_bump_k": None if decision is None else decision.bump_k,
+            "expected_flow_c": None if decision is None else decision.expected_flow_c,
             "measured_correction_k": round(hub.flow_correction.correction_k, 2),
             "measured_correction_frozen_reason": None
             if hub.flow_correction.frozen is None

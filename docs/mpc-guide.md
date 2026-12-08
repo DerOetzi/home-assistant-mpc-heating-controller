@@ -713,14 +713,16 @@ works out:
     the pause itself, do not count into any room's supply window (`catch_up`). Not stored:
     a restart ends it. *Reset flow feedback* ends it too.
   - Button *Reset flow feedback* (flow device, config) sets it to 0 and drops the lock.
-- **Target flow** = feedforward + feedback, at most feedforward + 6 K, the curve plus the
-  highest offset (setpoint mode: the highest setpoint) and the radiators' design flow.
+- **Target flow** (lead target) = feedforward + feedback, at most feedforward + 6 K, the
+  corrected base plus the highest offset (setpoint mode: the highest setpoint) and the
+  radiators' design flow. The heat source's raise around 0 °C is not part of it (see below).
   A **flow boost** (a lead room recovering after its mode setpoint went up) raises it to
   that room's recovery flow; a planned hot-water charge can raise it further (up to
   *Flow raise for hot water at most* above that). Never below the flow threshold.
   Attribute `source` says which won: `lead`, `boost`, `charge`, `threshold` or
   `fallback`; further attributes `feedforward_flow_c`, `room`, `feedback_k`,
-  `measured_correction_k`, `measured_correction_frozen_reason`, `boost_flow_c`,
+  `curve_bump_k` (the raise at the current outdoor value), `expected_flow_c` (target plus
+  raise: the flow to expect), `measured_correction_k`, `measured_correction_frozen_reason`, `boost_flow_c`,
   `boost_room`.
 - *Flow feedback* attributes: `vote` (+1 / 0 / −1), `rooms` (lead room names per supply
   state), `feedforward_flow_c`, `frozen`, `frozen_reason`, `locked_direction` (+1 / −1 while
@@ -728,7 +730,7 @@ works out:
   empty for down, whose end depends on the rooms' windows), `catch_up_until` /
   `catch_up_reason` (end and cause of a running catch-up, else empty), `last_change`.
 - **Measured correction** `measured_correction_k` (offset mode): how far the heat source
-  really lands off its effective curve (curve plus offset). Measured flow minus effective
+  really lands off its effective curve (base plus raise plus offset). Measured flow minus effective
   curve, smoothed with a time constant of 2 hours (the heat source reports whole degrees),
   limited to ±2 K. It learns only in calm operation: while the feedback may move (not
   frozen, see above), no catch-up runs, and 30 minutes after the last change of the
@@ -736,8 +738,24 @@ works out:
   `measured_correction_frozen_reason` says why (`feedback_frozen`, `catch_up`,
   `settling`, `no_measurement`). The value survives restarts. Seen on a Daikin: below
   0 °C outdoor it lands about 1 K below its curve, around +5 °C slightly above.
-- **Actuator value**: in offset mode target minus the heat source's curve at the current
-  outdoor value plus the measured correction, in setpoint mode the target itself. Rounded
+- **Raise around 0 °C** (Daikin [4.A] / [D-03]): the heat source adds it to its curve and
+  to a fixed setpoint alike, full at 0 °C, linearly down to nothing at ±width/2 (the
+  manual's figure: the raise spans its whole width). Numbers *Raise around 0 °C* and
+  *Raise width* on the flow device must match the heat source. It covers the flow lost to
+  defrosting: in frost the heat source defrosts more often and each defrost drops the
+  flow for a while. Target and offset leave it out, the heat source adds it on top by
+  itself, so the flow to expect is target plus raise (`expected_flow_c`).
+  - It is known only for what the heat source aims at, the **effective curve**: base plus
+    raise plus offset, or setpoint plus raise. The measured correction, the defrost check
+    (more than 6 K below aim plus correction) and the charge detection compare against it.
+    Measured against the base alone, the correction would learn the raise as a deviation
+    and the offset would take it back out. A raise set differently on the flow device than
+    on the heat source shows up as measured correction on its flanks.
+  - The measured correction learns only between defrosts and must not see the defrost
+    loss: learned, it would raise the flow between defrosts for good.
+- **Actuator value**: in offset mode the need: target minus the corrected base (the curve's
+  straight line at the current outdoor value plus the measured correction); in setpoint
+  mode the target itself. The heat source adds the raise in both. Rounded
   up to the step, so the flow never falls below the target; clamped to the limits. The
   upper bound of the target moves with the correction too.
 
@@ -936,8 +954,9 @@ before changing the heat source's curve:
   spread above the room before it gives off anything. The warm end therefore cannot drop
   far below room temperature plus half the spread, even when the load there is tiny.
 - The model's need is curved (steeper at the warm end); a straight curve through both
-  recommended points sits slightly below it in between. The raise around 0 °C or a
-  slightly higher warm end covers that.
+  recommended points sits slightly below it in between. A slightly higher warm end covers
+  that; the raise around 0 °C does not, it is the heat source's own addition for the
+  defrost loss.
 - In offset mode the warm end is also the flow threshold: lowering it moves the heating
   limit with it.
 

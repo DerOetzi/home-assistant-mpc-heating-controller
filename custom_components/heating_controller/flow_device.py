@@ -153,20 +153,32 @@ class FlowDevice(Observable):
 
     @property
     def curve_flow_c(self) -> float | None:
-        """The heat source's curve without offset at the current outdoor value."""
+        """The base: the curve's straight line at the current outdoor value,
+        without offset and without the raise around 0 °C."""
         outdoor = self.hub.outdoor_temperature_c
-        return None if outdoor is None else self.curve.flow_at(outdoor)
+        return None if outdoor is None else self.curve.base_at(outdoor)
+
+    @property
+    def bump_k(self) -> float:
+        """The heat source's raise around 0 °C at the current outdoor value."""
+        return self.curve.bump_at(self.hub.outdoor_temperature_c)
 
     @property
     def effective_curve_c(self) -> float | None:
-        """The flow the heat source aims at: curve plus offset, or setpoint."""
+        """The flow the heat source aims at: curve plus offset, or setpoint.
+
+        Both include the raise around 0 °C: the heat source adds it to its
+        curve and to a fixed setpoint alike.
+        """
         actual = self.actual
-        if self.mode is ActuatorMode.SETPOINT:
-            return actual
-        curve = self.curve_flow_c
-        if curve is None or actual is None:
+        if actual is None:
             return None
-        return round(curve + actual, 1)
+        if self.mode is ActuatorMode.SETPOINT:
+            return round(actual + self.bump_k, 1)
+        base = self.curve_flow_c
+        if base is None:
+            return None
+        return round(base + self.bump_k + actual, 1)
 
     # --- Control -----------------------------------------------------------
 

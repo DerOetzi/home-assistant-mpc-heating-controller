@@ -3,11 +3,15 @@
 The heat source either follows its own weather-compensated curve with an
 offset (Daikin "leaving water offset") or takes a fixed flow setpoint. In
 both cases the target is the flow the flow lead rooms need to hold their
-setpoint (feedforward) plus the feedback, raised for a room that
-recovers after a mode change and around a planned hot-water charge, and
-never below the lowest flow the heat source usefully delivers. In offset
-mode the offset is computed against the curve plus the measured correction
-(how far the heat source really lands off its curve). The controller
+setpoint (feedforward) plus the feedback, raised for a room that recovers
+after a mode change and around a planned hot-water charge, and never below
+the lowest flow the heat source usefully delivers. In offset mode the
+offset is the target minus the corrected base: the curve's straight line
+plus the measured correction (how far the heat source really lands off
+what it aims at). The heat source's own raise around 0 °C stays out of
+target and offset: the heat source adds it on top by itself. It is known
+here only for what the heat source aims at (measured correction, defrost
+and charge detection) and for the expected flow. The controller
 decides what to write and when; the caller writes and reports back.
 """
 
@@ -42,7 +46,12 @@ class FlowSource(StrEnum):
 
 @dataclass(frozen=True)
 class HeatingCurve:
-    """Two points and an optional bump around 0 °C (Daikin [4.A])."""
+    """Two points and an optional bump around 0 °C (Daikin [4.A]).
+
+    The base is the straight line through the two points, flat beyond them.
+    The heat source adds the bump to it and to a fixed setpoint alike: full
+    at 0 °C, linearly down to nothing at ±width/2.
+    """
 
     outdoor_cold_c: float
     outdoor_warm_c: float
@@ -51,19 +60,26 @@ class HeatingCurve:
     bump_k: float = 0.0
     bump_width_k: float = 0.0
 
-    def flow_at(self, outdoor_c: float) -> float | None:
-        """The curve's flow for an outdoor temperature, None if undefined."""
+    def base_at(self, outdoor_c: float) -> float | None:
+        """The straight line's flow for an outdoor value, None if undefined."""
         if self.outdoor_cold_c == self.outdoor_warm_c:
             return None
         clamped = max(self.outdoor_cold_c, min(self.outdoor_warm_c, outdoor_c))
         slope = (self.flow_warm_c - self.flow_cold_c) / (
             self.outdoor_warm_c - self.outdoor_cold_c
         )
-        flow = self.flow_cold_c + slope * (clamped - self.outdoor_cold_c)
-        if self.bump_width_k > 0:
-            # Full bump at 0 °C, linearly down to nothing at ±width/2.
-            flow += self.bump_k * max(0.0, 1 - abs(outdoor_c) / (self.bump_width_k / 2))
-        return round(flow, 1)
+        return round(self.flow_cold_c + slope * (clamped - self.outdoor_cold_c), 1)
+
+    def flow_at(self, outdoor_c: float) -> float | None:
+        """What the heat source aims at without offset: base plus bump."""
+        base = self.base_at(outdoor_c)
+        return None if base is None else round(base + self.bump_at(outdoor_c), 1)
+
+    def bump_at(self, outdoor_c: float | None) -> float:
+        """The heat source's raise around 0 °C at an outdoor value."""
+        if outdoor_c is None or self.bump_width_k <= 0:
+            return 0.0
+        return self.bump_k * max(0.0, 1 - abs(outdoor_c) / (self.bump_width_k / 2))
 
 
 @dataclass(frozen=True)
@@ -117,6 +133,10 @@ class FlowDecision:
     write: float | None = None
     priority: WritePriority = WritePriority.NORMAL
     reason: str = ""
+    # The heat source's raise around 0 °C, added by the heat source on top of
+    # the target; and the flow expected with it.
+    bump_k: float = 0.0
+    expected_flow_c: float | None = None
 
 
 class FlowController:
@@ -166,11 +186,11 @@ class FlowController:
         return now_ts - self.last_write_ts < self.config.hold_s
 
     def _curve_flow(self, inputs: FlowInputs, curve: HeatingCurve) -> float | None:
-        """The flow the heat source delivers without offset: the curve plus
-        the measured correction."""
+        """The corrected base: the curve's straight line plus the measured
+        correction. The bump stays out; the heat source adds it on top."""
         if inputs.outdoor_c is None:
             return None
-        flow = curve.flow_at(inputs.outdoor_c)
+        flow = curve.base_at(inputs.outdoor_c)
         return None if flow is None else flow + inputs.correction_k
 
     def bounds(self, inputs: FlowInputs, curve: HeatingCurve) -> FeedbackBounds | None:
@@ -199,6 +219,13 @@ class FlowController:
         self, inputs: FlowInputs, curve: HeatingCurve, now_ts: float
     ) -> FlowDecision:
         decision = self._decide(inputs, curve, now_ts)
+        if decision.target_flow_c is not None:
+            bump = curve.bump_at(inputs.outdoor_c)
+            decision = replace(
+                decision,
+                bump_k=round(bump, 2),
+                expected_flow_c=round(decision.target_flow_c + bump, 1),
+            )
         if inputs.actual is None and decision.write is not None:
             # Without the actuator's value the write does not reach it, and
             # the value coming back later would look like a change by someone

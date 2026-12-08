@@ -121,3 +121,20 @@ def test_start_by_hand() -> None:
     ctrl.start_now()
     ctrl.step(_inputs(TUESDAY + timedelta(days=2), target_c=60.0))
     assert ctrl.cycle.state is LegionellaState.RUNNING
+
+
+def test_restore_keeps_passed_checks() -> None:
+    ctrl = _controller()
+    ctrl.step(_inputs(TUESDAY))
+    ctrl.step(_inputs(TUESDAY, target_c=60.0))
+    t = TUESDAY + timedelta(minutes=20)
+    ctrl.step(_inputs(t, target_c=60.0, outlet_c=60.5, return_c=58.5))
+    restored = _controller()
+    restored.restore(ctrl.export())
+    assert restored.cycle.outlet_ok
+    assert restored.cycle.return_hot_since == t
+    # Outlet has cooled meanwhile; the hold started before the restart counts.
+    restored.step(
+        _inputs(t + timedelta(minutes=30), target_c=60.0, outlet_c=59.0, return_c=58.2)
+    )
+    assert restored.cycle.state is LegionellaState.DONE

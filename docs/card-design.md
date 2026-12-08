@@ -146,7 +146,10 @@ The percentage is the room's highest valve opening.
 `custom:heating-controller-curve-card` belongs to the flow device, not to a room. It
 plots flow temperature over outdoor temperature:
 
-- the heat source's curve, as set in the flow device's curve numbers;
+- the heat source's curve, as set in the flow device's curve numbers; its raise around
+  0 °C as a light area between the curve and the dashed curve without it (the heat
+  source adds it on top of the flow target, see Flow control), the readout names its size at the
+  selected outdoor value;
 - each room's comfort hold flow as its model gives it (without feedback; the gap to the
   recommendation shows what the model misses) — chips under the chart show or hide a
   room; flow lead rooms (marked with a dot) start visible, the rest hidden, dashed when
@@ -224,13 +227,15 @@ translation key.
   radiators not heating (how many).
 - **Flow target** with, beside it, its source (lead rooms, boost, threshold, hot water
   charge, fallback) and why it holds; below that the lead rooms, the one that sets the
-  flow in bold (or the boost room).
+  flow in bold (or the boost room). Under the value, while not zero, a small note with the
+  heat source's raise around 0 °C (it adds it on top by itself).
 - **Calculation:** feedforward + feedback = lead target, beside a boost. Right below, the
   **feedback**: the lead rooms' vote (up, down, hold), the rooms undersupplied, at their
   limit and oversupplied, a running lock with its direction and time left (a down lock has no fixed end), freeze and
   catch-up, the last change, and a
-  reset button (asks first). Under **control**: curve + measured correction = base (what the
-  heat source gives without offset), target − base = need, rounded up to the offset. The
+  reset button (asks first). Under **control**: base (the curve's straight line) + measured
+  correction = corrected base (what the heat source gives without offset and raise), lead
+  target − corrected base = need, rounded up to the offset. The
   offset is green when the heat source has it, else yellow with the actual offset in its
   label. Below: why the correction pauses,
   write errors, an offset changed elsewhere.

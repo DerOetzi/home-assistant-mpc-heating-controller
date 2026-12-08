@@ -239,10 +239,16 @@ class LegionellaController:
             "last_success": c.last_success.isoformat() if c.last_success else None,
             "started": c.started.isoformat() if c.started else None,
             "forced": c.forced,
+            "outlet_ok": c.outlet_ok,
+            "return_ok": c.return_ok,
+            "return_hot_since": (
+                c.return_hot_since.isoformat() if c.return_hot_since else None
+            ),
         }
 
     def restore(self, data: dict[str, Any]) -> None:
-        """Restore results; a running cycle goes on with its verification."""
+        """Restore results; a running cycle goes on with its verification,
+        keeping the checks it already passed."""
         c = self.cycle
         c.state = LegionellaState(data.get("state", "idle"))
         c.forced = bool(data.get("forced", False))
@@ -251,7 +257,15 @@ class LegionellaController:
         )
         if c.state is LegionellaState.RUNNING and c.started is None:
             c.state = LegionellaState.WAITING
-        c.return_ok = self.config.return_threshold_c is None
+        c.outlet_ok = bool(data.get("outlet_ok", False))
+        c.return_ok = self.config.return_threshold_c is None or bool(
+            data.get("return_ok", False)
+        )
+        c.return_hot_since = (
+            datetime.fromisoformat(data["return_hot_since"])
+            if data.get("return_hot_since")
+            else None
+        )
         c.failure = LegionellaFailure(data["failure"]) if data.get("failure") else None
         c.last_start = (
             datetime.fromisoformat(data["last_start"])

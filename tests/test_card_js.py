@@ -833,6 +833,18 @@ def test_curve_card_follows_the_python_heating_curve(ctx) -> None:
         assert ctx.eval(f"curveFlowAt({_CURVE}, {outdoor})") == curve.flow_at(outdoor)
 
 
+def test_curve_card_bump_follows_the_python_heating_curve(ctx) -> None:
+    """The card's raise around 0 °C agrees with HeatingCurve.bump_at."""
+    from heating_controller.control.flow import HeatingCurve
+
+    curve = HeatingCurve(-13, 18, 50, 29, bump_k=2, bump_width_k=8)
+    wide = _CURVE.replace("bumpWidth: 4", "bumpWidth: 8")
+    for outdoor in (-5, -4, -2, -1, 0, 1, 3, 4, 7):
+        assert ctx.eval(f"curveBumpAt({wide}, {outdoor})") == pytest.approx(
+            curve.bump_at(outdoor)
+        )
+
+
 def test_curve_card_recommendation_takes_the_highest_lead_room(ctx) -> None:
     rooms = (
         "[{name: 'A', lead: true, flow_c: [40, 30]},"
@@ -1146,11 +1158,12 @@ def test_flow_card_renders(ctx) -> None:
     assert (
         html.index("Rückkopplung</h3>")
         < html.index("Steuerung</h3>")
-        < html.index(">Kurve<")
+        < html.index(">Basis<")
     )
-    # Control: curve + correction = base; target − base = need → offset.
+    # Control: base + correction = corrected base; lead target − corrected
+    # base = need → offset.
     assert (
-        ">Basis</span><span>39.1\u00a0°C<" in html
+        ">Basis bereinigt</span><span>39.1\u00a0°C<" in html
         and ">Bedarf</span><span>+2.4\u00a0K<" in html
     )
     assert (
@@ -1437,3 +1450,23 @@ def test_cards_show_extra_entities_and_heater_modes(ctx) -> None:
         ctx.eval("renderCard(HeatingControllerCirculationCard)").count("chain extra")
         == 1
     )
+
+
+def test_flow_card_notes_the_bump_under_the_target(ctx) -> None:
+    """The raise is only a note under the lead target in the head; the
+    calculation goes on with the lead target."""
+    ctx.eval(_FLOW_RENDER_SETUP)
+    assert "Erhöhung" not in ctx.eval("renderFlow()")
+    ctx.eval(
+        "var A = FLOW_HASS.states['sensor.soll'].attributes;"
+        " A.curve_bump_k = 1.5; A.expected_flow_c = 43.0;"
+    )
+    html = ctx.eval("renderFlow()")
+    assert (
+        '<span class="bump"><span>Erhöhung 0 °C</span><span>+1.5\u00a0K</span></span>'
+        in html
+    )
+    assert html.index('class="bump"') < html.index("Berechnung")
+    assert html.count("Erhöhung") == 1
+    assert ">Leit-Soll</span><span>41.5\u00a0°C<" in html
+    assert ">Bedarf</span><span>+2.4\u00a0K<" in html

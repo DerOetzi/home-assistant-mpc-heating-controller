@@ -35,6 +35,12 @@ export const curveFlowAt = (curve, outdoor) => {
   return Math.round(flow * 10) / 10;
 };
 
+// The raise around 0 °C alone, as HeatingCurve.bump_at in control/flow.py.
+export const curveBumpAt = (curve, outdoor) =>
+  curve.bumpWidth > 0
+    ? curve.bump * Math.max(0, 1 - Math.abs(outdoor) / (curve.bumpWidth / 2))
+    : 0;
+
 export const curveSeries = (curve, outdoorValues) =>
   outdoorValues.map((outdoor) => curveFlowAt(curve, outdoor));
 

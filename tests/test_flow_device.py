@@ -191,6 +191,27 @@ async def test_curve_sensors(hass: HomeAssistant) -> None:
     assert float(effective.state) == round(curve + 2.0, 1)
 
 
+async def test_effective_curve_includes_the_bump_in_both_modes(
+    hass: HomeAssistant,
+) -> None:
+    await _setup(hass)
+    hub = _hub(hass)
+    # Outdoor -3 °C, raise 2 K over a width of 8 K: 2 * (1 - 3/4) = 0.5.
+    hub.flow.set_number("curve_bump", 2.0)
+    hub.flow.set_number("curve_bump_width", 8.0)
+    base = round(54 - 25 / 31 * 10, 1)
+    # The curve sensor is the base; what the heat source aims at adds the
+    # raise and the offset (2).
+    assert hub.flow.curve_flow_c == base
+    assert hub.flow.bump_k == 0.5
+    assert hub.flow.effective_curve_c == round(base + 0.5 + 2.0, 1)
+
+    # Setpoint mode: the heat source adds the raise to the setpoint itself.
+    # The device's own enum: tests load the package under a second name.
+    hub.flow.mode = type(hub.flow.mode)("setpoint")
+    assert hub.flow.effective_curve_c == 2.5
+
+
 async def test_subentry_flow_creates_and_allows_only_one(hass: HomeAssistant) -> None:
     hass.states.async_set(
         ACTUATOR,

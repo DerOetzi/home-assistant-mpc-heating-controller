@@ -324,3 +324,68 @@ def test_measured_correction_moves_the_upper_bound() -> None:
     )
     assert plain is not None and corrected is not None
     assert corrected.upper_c == round(plain.upper_c - 1.0, 6)
+
+
+def test_base_is_the_straight_line_without_bump() -> None:
+    assert CURVE.base_at(0.0) == round(54 - 25 / 31 * 13, 1)
+    assert CURVE.flow_at(0.0) == round(CURVE.base_at(0.0) + 2, 1)
+    assert CURVE.base_at(25.0) == 29.0
+
+
+def test_bump_stays_out_of_target_and_offset() -> None:
+    controller = FlowController(_config(), T0 - 3600)
+    decision = controller.decide(_inputs(outdoor_c=0.0), CURVE, T0)
+
+    # Lead target 33 + 1 = 34 against the base 43.5 -> -9.5 -> -9. The heat
+    # source aims at base + bump + offset = 36.5 and adds the bump itself.
+    assert CURVE.bump_at(0.0) == 2.0
+    assert decision.target_flow_c == 34.0
+    assert decision.value == -9.0
+    assert decision.bump_k == 2.0
+    assert decision.expected_flow_c == 36.0
+
+
+def test_bump_fades_out_at_half_the_width() -> None:
+    assert CURVE.bump_at(1.0) == 1.0
+    assert CURVE.bump_at(-2.0) == 0.0
+    assert CURVE.bump_at(5.0) == 0.0
+    assert CURVE.bump_at(None) == 0.0
+    controller = FlowController(_config(), T0 - 3600)
+    decision = controller.decide(_inputs(outdoor_c=1.0), CURVE, T0)
+    assert decision.target_flow_c == 34.0
+    assert decision.bump_k == 1.0
+    assert decision.expected_flow_c == 35.0
+
+
+def test_setpoint_mode_writes_the_target_the_heat_source_adds_the_bump() -> None:
+    controller = FlowController(
+        _config(mode=ActuatorMode.SETPOINT, minimum=25, maximum=55, step=0.5),
+        T0 - 3600,
+    )
+    decision = controller.decide(_inputs(outdoor_c=0.0, actual=40.0), CURVE, T0)
+    assert decision.target_flow_c == 34.0
+    assert decision.write == 34.0
+    assert decision.expected_flow_c == 36.0
+
+
+def test_actuator_bound_against_the_corrected_base() -> None:
+    controller = FlowController(_config(maximum=1.0), T0 - 3600)
+    bounds = controller.bounds(_inputs(outdoor_c=0.0, feedforward_flow_c=40.0), CURVE)
+    # Base 43.5 + offset 1 is below 40 + 6.
+    assert round(bounds.upper_c, 2) == 44.5
+    decision = controller.decide(
+        _inputs(outdoor_c=0.0, feedforward_flow_c=45.0), CURVE, T0
+    )
+    assert decision.target_flow_c == 44.5
+    assert decision.value == 1.0
+    assert decision.expected_flow_c == 46.5
+
+
+def test_boost_target_gets_the_bump_from_the_heat_source_too() -> None:
+    controller = FlowController(_config(), T0 - 3600)
+    decision = controller.decide(
+        _inputs(outdoor_c=0.0, boost_flow_c=45.0), CURVE, T0
+    )
+    assert decision.source is FlowSource.BOOST
+    assert decision.target_flow_c == 45.0
+    assert decision.expected_flow_c == 47.0
