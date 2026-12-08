@@ -13,6 +13,7 @@ import { num, localeOf } from "./format.js";
 import {
   CURVE_NUMBER_KEYS,
   HOLD_CURVES_KEY,
+  baseSeries,
   coveringEnds,
   curveBumpAt,
   curveSeries,
@@ -44,8 +45,6 @@ const ROOM_COLORS = [
 const EXPERIMENT_FIELDS = [
   { key: "flowCold", label: "curve_flow_cold", step: 1 },
   { key: "flowWarm", label: "curve_flow_warm", step: 1 },
-  { key: "bump", label: "curve_bump", step: 1 },
-  { key: "bumpWidth", label: "curve_bump_width", step: 1 },
 ];
 
 // Every number of the curve, as the "Heating curve" section edits them.
@@ -75,13 +74,7 @@ const STYLES = `
   .bump {
     fill: var(--state-climate-heat-color, #ff8100); fill-opacity: 0.25; stroke: none;
   }
-  .key.bump-key {
-    height: 8px; background: var(--state-climate-heat-color, #ff8100); opacity: 0.35;
-  }
-  .base {
-    stroke: var(--state-climate-heat-color, #ff8100); stroke-width: 1.5; fill: none;
-    stroke-dasharray: 4 3;
-  }
+
   .experiment {
     stroke: var(--primary-color); stroke-width: 2.5; fill: none;
     stroke-dasharray: 7 4;
@@ -93,6 +86,10 @@ const STYLES = `
     font-variant-numeric: tabular-nums; font-size: 0.9em;
   }
   .readout b { font-weight: 500; }
+  .readout .entry { display: inline-grid; }
+  .readout .note {
+    font-size: 0.8em; opacity: 0.7; color: var(--secondary-text-color); margin-left: 19px;
+  }
   .key { display: inline-block; width: 14px; height: 3px; border-radius: 2px;
     vertical-align: middle; margin-right: 5px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
@@ -165,7 +162,7 @@ export class HeatingControllerCurveCard extends HTMLElement {
     // Only redraw when something the card shows changed, so typing in the
     // experiment fields is never interrupted by an unrelated state update.
     const signature = data
-      ? JSON.stringify([data.sensor.last_updated, data.curve])
+      ? JSON.stringify([data.sensor.last_updated, data.curve, data.correction])
       : "missing";
     if (signature === this._signature) return;
     this._signature = signature;
@@ -183,8 +180,13 @@ export class HeatingControllerCurveCard extends HTMLElement {
     const deviceId = hass.entities?.[sensor.entity_id]?.device_id;
     const curve = {};
     const numbers = {};
+    let correction = null;
     for (const entry of Object.values(hass.entities ?? {})) {
       if (entry.device_id !== deviceId || entry.platform !== DOMAIN) continue;
+      if (entry.translation_key === "flow_target") {
+        const value = Number(hass.states[entry.entity_id]?.attributes?.measured_correction_k);
+        if (Number.isFinite(value)) correction = value;
+      }
       const field = CURVE_NUMBER_KEYS[entry.translation_key];
       const value = Number.parseFloat(hass.states[entry.entity_id]?.state);
       if (field && Number.isFinite(value)) {
@@ -200,6 +202,7 @@ export class HeatingControllerCurveCard extends HTMLElement {
       curve,
       numbers,
       feedback: Number(sensor.attributes.feedback_k ?? 0),
+      correction,
       outdoorNow: sensor.attributes.outdoor_temperature_c,
     };
   }
@@ -413,12 +416,12 @@ export class HeatingControllerCurveCard extends HTMLElement {
     if (action === "source") {
       this._experiment = { ...data.curve };
     } else {
-      // The envelope of the chosen rooms plus feedback, covered over the whole
-      // curve range; bump and width stay.
+      // The envelope of the chosen rooms, without feedback, covered by the
+      // straight line over the whole curve range.
       const chosen = data.rooms.filter((room) =>
         action === "lead" ? room.lead : action === "shown" ? this._visible.has(room.name) : true
       );
-      const recommendation = envelopeSeries(chosen, data.feedback);
+      const recommendation = envelopeSeries(chosen, 0);
       const ends = coveringEnds(this._experiment, data.outdoorValues, recommendation);
       if (!ends) return;
       this._experiment = { ...this._experiment, ...ends };
@@ -448,15 +451,15 @@ export class HeatingControllerCurveCard extends HTMLElement {
     const hass = this._hass;
     const locale = localeOf(hass);
     const xs = data.outdoorValues;
-    const source = curveSeries(data.curve, xs);
-    // The heat source's curve without its raise around 0 °C: the raise is
-    // drawn as an area between the two, it comes on top of the flow target.
-    const base = curveSeries({ ...data.curve, bump: 0 }, xs);
-    const experiment = curveSeries(this._experiment, xs);
-    const recommendation = recommendationSeries(data.rooms, data.feedback);
-    // Rooms are drawn as their model gives them; only the recommendation carries
-    // the feedback, so the gap between the lead rooms and it shows what the
-    // model misses.
+    // The base (straight line) is what the offset is computed against; the
+    // heat source adds its raise around 0 °C on top by itself, drawn as a
+    // light area above the base for information.
+    const source = baseSeries(data.curve, xs);
+    const raisedCurve = curveSeries(data.curve, xs);
+    const experiment = baseSeries(this._experiment, xs);
+    // Rooms and recommendation without feedback: the curve follows what the
+    // rooms have learned; the offset carries the feedback.
+    const recommendation = recommendationSeries(data.rooms);
     const shown = data.rooms
       .map((room, index) => ({
         ...room,
@@ -466,7 +469,7 @@ export class HeatingControllerCurveCard extends HTMLElement {
       .filter((room) => this._visible.has(room.name));
 
     const [low, high] = valueRange([
-      source,
+      raisedCurve,
       experiment,
       recommendation,
       ...shown.map((room) => room.flow_c),
@@ -506,7 +509,7 @@ export class HeatingControllerCurveCard extends HTMLElement {
     }
     const raised = xs
       .map((_, index) => index)
-      .filter((index) => Math.abs((source[index] ?? 0) - (base[index] ?? 0)) > 0.05);
+      .filter((index) => Math.abs((raisedCurve[index] ?? 0) - (source[index] ?? 0)) > 0.05);
     if (raised.length) {
       const from = Math.max(0, raised[0] - 1);
       const to = Math.min(xs.length - 1, raised[raised.length - 1] + 1);
@@ -514,10 +517,9 @@ export class HeatingControllerCurveCard extends HTMLElement {
       for (let index = from; index <= to; index += 1) span.push(index);
       const point = (series, index) => `${x(xs[index]).toFixed(1)} ${y(series[index]).toFixed(1)}`;
       const d =
-        `M${span.map((index) => point(source, index)).join("L")}` +
-        `L${span.reverse().map((index) => point(base, index)).join("L")}Z`;
+        `M${span.map((index) => point(raisedCurve, index)).join("L")}` +
+        `L${span.reverse().map((index) => point(source, index)).join("L")}Z`;
       svg += `<path class="bump" d="${d}"/>`;
-      svg += `<path class="base" d="${path(base.map((value, index) => (index >= from && index <= to ? value : NaN)))}"/>`;
     }
     svg += `<path class="source" d="${path(source)}"/>`;
     svg += `<path class="experiment" d="${path(experiment)}"/>`;
@@ -531,13 +533,14 @@ export class HeatingControllerCurveCard extends HTMLElement {
     const index = xs.indexOf(this._selected);
     const value = (series) => num(series[index], 1, locale);
     let readout = `<span><b>${t(hass, "curve_at_outdoor", { value: num(this._selected, 0, locale) })}</b></span>`;
-    readout += `<span><span class="key" style="background:var(--state-climate-heat-color, #ff8100)"></span>${t(hass, "curve_source")} ${value(source)}</span>`;
     const bumpNow = curveBumpAt(data.curve, this._selected);
-    if (Math.abs(bumpNow) >= 0.05) {
-      readout += `<span><span class="key bump-key"></span>${t(hass, "curve_bump_now", {
-        value: `${bumpNow > 0 ? "+" : "−"}${num(Math.abs(bumpNow), 1, locale)}`,
-      })}</span>`;
-    }
+    const bumpNote =
+      Math.abs(bumpNow) >= 0.05
+        ? `<span class="note">${t(hass, "curve_bump_now", {
+            value: `${bumpNow > 0 ? "+" : "−"}${num(Math.abs(bumpNow), 1, locale)}`,
+          })}</span>`
+        : "";
+    readout += `<span class="entry"><span><span class="key" style="background:var(--state-climate-heat-color, #ff8100)"></span>${t(hass, "curve_source")} ${value(source)}</span>${bumpNote}</span>`;
     readout += `<span><span class="key" style="background:var(--primary-color)"></span>${t(hass, "curve_experiment")} ${value(experiment)}</span>`;
     readout += `<span><span class="key" style="background:var(--secondary-text-color)"></span>${t(hass, "curve_recommendation")} ${value(recommendation)}</span>`;
     for (const room of shown) {
@@ -556,9 +559,16 @@ export class HeatingControllerCurveCard extends HTMLElement {
             outdoor: num(point.outdoor, 0, locale),
           })}</div>`
         : "";
-    const feedback = `<div>${t(hass, "curve_feedback", {
-      feedback: `${data.feedback > 0 ? "+" : ""}${num(data.feedback, 1, locale)}`,
-    })}</div>`;
+    const signed = (number) =>
+      `${number > 0 ? "+" : number < 0 ? "−" : "±"}${num(Math.abs(number), 1, locale)}`;
+    // For information only: neither is in the recommendation.
+    let feedback = `<div class="info">${t(hass, "curve_feedback", {
+      feedback: signed(data.feedback),
+    })}`;
+    if (data.correction !== null) {
+      feedback += ` · ${t(hass, "curve_correction", { correction: signed(data.correction) })}`;
+    }
+    feedback += "</div>";
     this.shadowRoot.querySelector(".summary").innerHTML =
       line(t(hass, "curve_experiment"), tight) + line(t(hass, "curve_source"), sourceTight) + feedback;
   }

@@ -35,6 +35,13 @@ export const curveFlowAt = (curve, outdoor) => {
   return Math.round(flow * 10) / 10;
 };
 
+// The base: the straight line alone, as HeatingCurve.base_at in control/flow.py.
+// The control computes the offset against it; the heat source adds the raise.
+export const curveBaseAt = (curve, outdoor) => curveFlowAt({ ...curve, bump: 0 }, outdoor);
+
+export const baseSeries = (curve, outdoorValues) =>
+  outdoorValues.map((outdoor) => curveBaseAt(curve, outdoor));
+
 // The raise around 0 °C alone, as HeatingCurve.bump_at in control/flow.py.
 export const curveBumpAt = (curve, outdoor) =>
   curve.bumpWidth > 0
@@ -57,9 +64,11 @@ export const envelopeSeries = (rooms, feedback) => {
   });
 };
 
-// What the flow device recommends: the envelope of the flow lead rooms.
-export const recommendationSeries = (rooms, feedback) =>
-  envelopeSeries((rooms ?? []).filter((room) => room.lead), feedback);
+// What the flow device recommends: the envelope of the flow lead rooms, without
+// feedback (temporary, valid only at the outdoor value it arose at; the offset
+// carries it).
+export const recommendationSeries = (rooms) =>
+  envelopeSeries((rooms ?? []).filter((room) => room.lead), 0);
 
 // Linear interpolation on the outdoor grid; null outside it.
 export const valueAt = (outdoorValues, series, outdoor) => {
@@ -75,10 +84,10 @@ export const valueAt = (outdoorValues, series, outdoor) => {
   return null;
 };
 
-// Curve ends that keep the whole curve at or above the recommendation within
-// its range: the straight line through the recommendation at both ends, both
-// raised by the largest deficit in between (the recommendation bulges above
-// that line), then rounded up to whole degrees. Slope, bump and width stay.
+// Curve ends that keep the whole base (straight line, no raise) at or above the
+// recommendation within its range: the straight line through the recommendation
+// at both ends, both raised by the largest deficit in between (the
+// recommendation bulges above that line), then rounded up to whole degrees.
 export const coveringEnds = (curve, outdoorValues, recommendation) => {
   const at = (outdoor) => valueAt(outdoorValues, recommendation, outdoor);
   const cold = at(curve.outdoorCold);
@@ -89,7 +98,7 @@ export const coveringEnds = (curve, outdoorValues, recommendation) => {
     outdoorValues.forEach((outdoor, index) => {
       if (outdoor < candidate.outdoorCold || outdoor > candidate.outdoorWarm) return;
       const needed = recommendation[index];
-      const value = curveFlowAt(candidate, outdoor);
+      const value = curveBaseAt(candidate, outdoor);
       if (Number.isFinite(needed) && Number.isFinite(value)) worst = Math.max(worst, needed - value);
     });
     return worst;

@@ -127,6 +127,7 @@ export const TRANSLATIONS = {
     curve_rooms_shown: "Shown",
     curve_tightest: "{curve}: tightest point {reserve} K at {outdoor} °C",
     curve_feedback: "Feedback {feedback} K",
+    curve_correction: "Measured correction {correction} K",
     curve_error_entity:
       "Please pick the flow device's \"Hold flow curves\" sensor.",
 
@@ -434,6 +435,7 @@ export const TRANSLATIONS = {
     curve_rooms_shown: "Ausgewählte",
     curve_tightest: "{curve}: knappste Stelle {reserve} K bei {outdoor} °C",
     curve_feedback: "Rückkopplung {feedback} K",
+    curve_correction: "Ist-Korrektur {correction} K",
     curve_error_entity:
       "Bitte den Sensor „Haltevorlauf-Kurven“ des Vorlauf-Geräts wählen.",
 

@@ -20,6 +20,7 @@ from heating_controller.flow_device import DEFROST_DROP_K
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.entity_component import async_update_entity
 from homeassistant.util import slugify
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -291,6 +292,20 @@ async def test_curve_recommendation_from_the_lead_rooms_hold_flow(
     assert recommendation.attributes["difference_k"] == pytest.approx(
         54.0 - float(recommendation.state), abs=0.06
     )
+
+    # The feedback stays out of the recommendation: it is temporary and the
+    # offset carries it.
+    before = float(recommendation.state)
+    hub = _hub(hass)
+    hub.flow_feedback.feedback_k = 2.0
+    for entity_id in (
+        "sensor.vorlauf_heating_curve_recommendation_cold",
+        "sensor.vorlauf_hold_flow_curves",
+    ):
+        await async_update_entity(hass, entity_id)
+    recommendation = hass.states.get("sensor.vorlauf_heating_curve_recommendation_cold")
+    assert float(recommendation.state) == before
+    assert recommendation.attributes["feedback_k"] == 2.0
 
     curves = hass.states.get("sensor.vorlauf_hold_flow_curves")
     outdoor = curves.attributes["outdoor_c"]

@@ -166,10 +166,11 @@ class FlowFeedbackSensor(FlowEntity, SensorEntity):
 
 
 class FlowCurveRecommendationSensor(_FlowTemperatureSensor):
-    """Curve point the flow lead rooms need: hold flow at comfort plus feedback.
+    """Curve point the flow lead rooms need: their hold flow at comfort.
 
-    Learned UA, no gains; the feedback stands for what the model
-    misses. Compare with the curve number of the same end.
+    Learned UA, no gains. The feedback stays out: it is temporary, holds
+    only at the outdoor value it arose at, and the offset carries it.
+    Compare with the curve number of the same end.
     """
 
     def __init__(self, flow: FlowDevice, end: CurveEnd) -> None:
@@ -189,7 +190,7 @@ class FlowCurveRecommendationSensor(_FlowTemperatureSensor):
         lead = self._lead()
         if lead.value_c is None:
             return None
-        return round(lead.value_c + self._flow.hub.flow_feedback.feedback_k, 1)
+        return round(lead.value_c, 1)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -210,8 +211,8 @@ class FlowCurveRecommendationSensor(_FlowTemperatureSensor):
 class FlowHoldCurvesSensor(_FlowTemperatureSensor):
     """Every room's comfort hold flow over the curve's outdoor range.
 
-    State: the flow lead rooms' highest hold flow plus feedback at the current
-    outdoor value, the curve point they would ask for right now. The curves
+    State: the flow lead rooms' highest hold flow at the current outdoor
+    value, the curve point they would ask for right now (without feedback). The curves
     feed the heating curve card; they change only with the learned UA and
     are left out of the recorder.
     """
@@ -239,7 +240,7 @@ class FlowHoldCurvesSensor(_FlowTemperatureSensor):
         ]
         if not values:
             return None
-        return round(max(values) + self._flow.hub.flow_feedback.feedback_k, 1)
+        return round(max(values), 1)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

@@ -164,7 +164,7 @@ compares against what the heat source aims at, raise included. *Write flow* star
 *Actuator target* but writes nothing until switched on. See
 [Flow control](docs/mpc-guide.md#flow-control). *Heating curve recommendation cold* /
 *warm* report the curve points the flow lead rooms need (hold flow at comfort with the
-learned heat-loss factor, plus the feedback *Flow feedback*); each room reports its own as *Hold flow
+learned heat-loss factor, without the feedback); each room reports its own as *Hold flow
 temperature at curve cold/warm end*. See
 [Setting the heating curve](docs/mpc-guide.md#setting-the-heating-curve).
 

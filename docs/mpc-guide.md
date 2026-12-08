@@ -942,8 +942,11 @@ target, `ua_factor` and `ua_last_learned` — a factor that has not been learned
 makes the point provisional.
 
 The flow device turns these into *Heating curve recommendation cold* / *warm*: the highest
-value among the flow lead rooms plus the flow feedback `feedback_k` (what the valves say
-the model misses). Attributes `room`, `rooms`, `feedback_k`,
+value among the flow lead rooms. The flow feedback stays out: it is meant to be temporary
+(it covers what the model has not learned yet), it arose at the outdoor value of the last
+hours only, and the offset carries it anyway; a curve with it would keep a learning error
+once the feedback is gone. Set the curve once the rooms have learned and the feedback is
+small. Attributes `room`, `rooms`, `feedback_k` (for information),
 `current_curve_flow_c` (the curve number of that end) and `difference_k` (current minus
 recommended; positive means the curve is set higher than the lead rooms need). Read it
 before changing the heat source's curve:
@@ -963,8 +966,8 @@ before changing the heat source's curve:
 *Hold flow curves* (flow device, diagnostic) carries every room's comfort hold flow over
 the curve's outdoor range, 2 K beyond each end, in whole degrees: attributes `outdoor_c`,
 `rooms` (`name`, `lead`, `flow_c`), `feedback_k` and the
-current `outdoor_temperature_c`. Its state is the lead rooms' highest hold flow plus
-feedback at the current outdoor value. Curves and state are not stepped up to the control's 0.5 K
+current `outdoor_temperature_c`. Its state is the lead rooms' highest hold flow at the
+current outdoor value, without feedback. Curves and state are not stepped up to the control's 0.5 K
 grid (0.1 K instead), so the curves come out smooth; the control itself still steps up.
 The curves stay out of the recorder. The heating curve card draws them (see
 [`card-design.md`](card-design.md#heating-curve-card)).

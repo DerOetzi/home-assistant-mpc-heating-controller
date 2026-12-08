@@ -851,9 +851,10 @@ def test_curve_card_recommendation_takes_the_highest_lead_room(ctx) -> None:
         " {name: 'B', lead: true, flow_c: [42, null]},"
         " {name: 'C', lead: false, flow_c: [50, 35]}]"
     )
-    assert _json(ctx, f"recommendationSeries({rooms}, 1)") == [43, 31]
+    # Without feedback: the curve follows what the rooms have learned.
+    assert _json(ctx, f"recommendationSeries({rooms})") == [42, 30]
     assert (
-        _json(ctx, "recommendationSeries([{name: 'C', lead: false, flow_c: [1]}], 1)")
+        _json(ctx, "recommendationSeries([{name: 'C', lead: false, flow_c: [1]}])")
         == []
     )
     # The envelope over any room choice, lead or not, for the trial curve's ends.
@@ -883,12 +884,14 @@ def test_curve_card_covering_ends_leave_no_deficit(ctx) -> None:
     ends = _json(ctx, f"coveringEnds({_CURVE}, COVER_X, COVER_REC)")
     # The ends alone would give 47 and 30; the bulge lifts both.
     assert ends == {"flowCold": 52, "flowWarm": 35}
+    # Covered by the straight line alone: the raise around 0 °C does not count.
     tight = _json(
         ctx,
-        f"tightestPoint(COVER_X, curveSeries(Object.assign({{}}, {_CURVE}, "
+        f"tightestPoint(COVER_X, baseSeries(Object.assign({{}}, {_CURVE}, "
         f"{json.dumps(ends)}), COVER_X), COVER_REC, {_CURVE})",
     )
     assert tight["reserve"] >= 0
+    assert _json(ctx, f"curveBaseAt({_CURVE}, 0)") == round(50 - 21 / 31 * 13, 1)
     assert _json(ctx, f"coveringEnds({_CURVE}, [0, 1], [40, 39])") is None
 
 
@@ -1470,3 +1473,66 @@ def test_flow_card_notes_the_bump_under_the_target(ctx) -> None:
     assert html.count("Erhöhung") == 1
     assert ">Leit-Soll</span><span>41.5\u00a0°C<" in html
     assert ">Bedarf</span><span>+2.4\u00a0K<" in html
+
+
+_CURVE_RENDER_SETUP = """
+function stubElement() {
+  var parts = {};
+  var el = {innerHTML: '', style: {}, dataset: {}, children: [], value: '', open: false,
+    classList: {add: function(){}, remove: function(){}, toggle: function(){}},
+    appendChild: function (child) { this.children.push(child); return child; },
+    addEventListener: function(){}, setAttribute: function(){}, removeAttribute: function(){},
+    querySelectorAll: function () { return []; },
+    querySelector: function (sel) { return parts[sel] || (parts[sel] = stubElement()); }};
+  return el;
+}
+document.createElement = function () { return stubElement(); };
+var localStorage = {getItem: function () { return null; }, setItem: function(){}};
+HTMLElement.prototype.attachShadow = function () {
+  this.shadowRoot = stubElement();
+  return this.shadowRoot;
+};
+var CE = {}; var CS = {};
+function cadd(id, key, state, attributes) {
+  CE[id] = {entity_id: id, device_id: 'flowdev', platform: 'heating_controller',
+    translation_key: key};
+  CS[id] = {entity_id: id, state: String(state), attributes: attributes || {}};
+}
+var CX = []; for (var x = -15; x <= 20; x++) CX.push(x);
+cadd('sensor.curves', 'hold_flow_curves', 40, {outdoor_c: CX, feedback_k: 3,
+  outdoor_temperature_c: 0, rooms: [{name: 'Rebekka', lead: true,
+  flow_c: CX.map(function (x) { return 44 - 0.6 * x; })}]});
+cadd('sensor.soll', 'flow_target', 45.5, {measured_correction_k: -1.7});
+cadd('number.oc', 'flow_curve_outdoor_cold', -13);
+cadd('number.ow', 'flow_curve_outdoor_warm', 18);
+cadd('number.fc', 'flow_curve_flow_cold', 51);
+cadd('number.fw', 'flow_curve_flow_warm', 31);
+cadd('number.b', 'flow_curve_bump', 2);
+cadd('number.bw', 'flow_curve_bump_width', 8);
+var CURVE_HASS = {entities: CE, states: CS, locale: {language: 'de'}};
+var CURVE_CARD = new HeatingControllerCurveCard();
+CURVE_CARD.setConfig({entity: 'sensor.curves'});
+CURVE_CARD.hass = CURVE_HASS;
+"""
+
+
+def test_curve_card_draws_the_base_and_leaves_feedback_out(ctx) -> None:
+    ctx.eval(_CURVE_RENDER_SETUP)
+    root = "CURVE_CARD.shadowRoot.querySelector"
+    readout = ctx.eval(f"{root}('.readout').innerHTML")
+    summary = ctx.eval(f"{root}('.summary').innerHTML")
+    svg = ctx.eval(f"{root}('svg').innerHTML")
+    # At 0 °C: base 51 - 20/31*13 = 42.6, the raise only as a note.
+    assert "Heizkurve 42.6" in readout or "Heizkurve 42,6" in readout
+    assert 'class="note">Erhöhung um 0 °C +2' in readout
+    # Recommendation without feedback: Rebekka's 44.0 at 0 °C, not 47.0.
+    assert "Empfehlung 44" in readout and "Empfehlung 47" not in readout
+    assert 'class="bump"' in svg
+    assert "Rückkopplung +3" in summary and "Ist-Korrektur −1" in summary
+    # The trial curve has no raise fields any more.
+    fields = ctx.eval(
+        "CURVE_CARD.shadowRoot.querySelector('.experiment-box .fields').children"
+        ".map(function (c) { return c.children.length ? c.children[0].textContent"
+        " || '' : ''; }).length"
+    )
+    assert fields == 2

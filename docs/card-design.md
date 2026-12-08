@@ -146,28 +146,31 @@ The percentage is the room's highest valve opening.
 `custom:heating-controller-curve-card` belongs to the flow device, not to a room. It
 plots flow temperature over outdoor temperature:
 
-- the heat source's curve, as set in the flow device's curve numbers; its raise around
-  0 °C as a light area between the curve and the dashed curve without it (the heat
-  source adds it on top of the flow target, see Flow control), the readout names its size at the
-  selected outdoor value;
-- each room's comfort hold flow as its model gives it (without feedback; the gap to the
-  recommendation shows what the model misses) — chips under the chart show or hide a
-  room; flow lead rooms (marked with a dot) start visible, the rest hidden, dashed when
-  shown;
-- the recommendation (highest lead room plus feedback) as a thin grey line;
-- a trial curve (dashed) with its own cold/warm flow, raise and raise width. "Copy
-  heating curve" resets it; "Ends from rooms" sets its cold and warm ends so the trial
-  curve stays at or above the highest hold flow plus feedback of all rooms, the lead
-  rooms or the rooms shown over its whole range: the straight line through both ends,
-  both raised by the largest deficit in between, rounded up to whole degrees.
-  Below, the tightest point of both curves against the recommendation: the smallest
-  reserve inside the curve's range, red when negative. Then the feedback in K.
+- the heat source's base, the straight line through the flow device's curve points: the
+  control computes the offset against it. The heat source's raise around 0 °C shows as a
+  light area above it, for information only (the heat source adds it on top by itself,
+  see Flow control); the readout names its size in a small grey note under the curve's
+  value;
+- each room's comfort hold flow as its model gives it — chips under the chart show or
+  hide a room; flow lead rooms (marked with a dot) start visible, the rest hidden, dashed
+  when shown;
+- the recommendation (highest lead room, without feedback) as a thin grey line. The
+  feedback stays out: it is temporary, holds only at the outdoor value it arose at, and
+  the offset carries it;
+- a trial curve (dashed), a straight line with its own cold/warm flow; it has no raise.
+  "Copy heating curve" resets it; "Ends from rooms" sets its cold and warm ends so the
+  straight line stays at or above the highest hold flow of all rooms, the lead rooms or
+  the rooms shown over its whole range: the line through both ends, both raised by the
+  largest deficit in between, rounded up to whole degrees.
+  Below, the tightest point of both straight lines against the recommendation: the
+  smallest reserve inside the curve's range, red when negative. Then, for information,
+  the feedback and the measured correction in K (from the flow device's *Flow target*).
 
 Tap or hover the chart to read every value at one outdoor temperature; a dotted line
 marks the current one. The trial curve and the visible rooms are kept in the browser.
-"Apply trial curve" writes its fields that differ into the curve numbers (after listing
-them for confirmation). Folded below, "Heating curve settings" edits all six curve
-numbers directly; each is written when it changes. The curve numbers say what the heat
+"Apply trial curve" writes its cold and warm flow where they differ into the curve numbers
+(after listing them for confirmation). Folded below, "Heating curve settings" edits all six
+curve numbers directly, raise and raise width included (set them as on the heat source); each is written when it changes. The curve numbers say what the heat
 source is set to: set the same on the heat source.
 
 ```yaml
