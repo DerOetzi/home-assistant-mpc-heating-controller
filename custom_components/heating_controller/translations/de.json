@@ -193,10 +193,10 @@
             "boost_max_h": "Boost höchstens (h)",
             "reheat_hysteresis_k": "Nachlade-Hysterese des Warmwasserbereiters (K)",
             "max_setpoint_c": "Höchster Sollwert (°C)",
-            "night_enabled": "Nachtabsenkung",
-            "night_start": "Nacht ab",
-            "night_end": "Nacht bis",
-            "heating_night_end": "Nacht bis, Heizperiode",
+            "night_enabled": "Sparbetrieb",
+            "night_start": "Sparbetrieb ab",
+            "night_end": "Sparbetrieb bis",
+            "heating_night_end": "Sparbetrieb bis, Heizperiode",
             "window_enabled": "Ladefenster",
             "window_start": "Ladefenster ab",
             "window_end": "Ladefenster bis",
@@ -437,13 +437,13 @@
         "name": "Warmwasser Boost"
       },
       "hot_water_night": {
-        "name": "Warmwasser Nacht"
+        "name": "Warmwasser Sparbetrieb"
       },
       "hot_water_window": {
         "name": "Warmwasser Ladefenster"
       },
       "hot_water_heating_night": {
-        "name": "Warmwasser Nacht Heizperiode"
+        "name": "Warmwasser Sparbetrieb Heizperiode"
       },
       "hot_water_heating_window": {
         "name": "Warmwasser Ladefenster Heizperiode"
@@ -655,7 +655,7 @@
           "boost": "Boost",
           "surplus": "Überschuss",
           "charge_window": "Ladefenster",
-          "night": "Nacht",
+          "night": "Sparbetrieb",
           "normal": "Normal"
         }
       },

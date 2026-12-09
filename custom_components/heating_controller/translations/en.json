@@ -193,10 +193,10 @@
             "boost_max_h": "Boost at most (h)",
             "reheat_hysteresis_k": "Water heater reheat hysteresis (K)",
             "max_setpoint_c": "Highest target (°C)",
-            "night_enabled": "Night setback",
-            "night_start": "Night from",
-            "night_end": "Night until",
-            "heating_night_end": "Night until, heating season",
+            "night_enabled": "Economy",
+            "night_start": "Economy from",
+            "night_end": "Economy until",
+            "heating_night_end": "Economy until, heating season",
             "window_enabled": "Charge window",
             "window_start": "Charge window from",
             "window_end": "Charge window until",
@@ -437,13 +437,13 @@
         "name": "Hot water boost"
       },
       "hot_water_night": {
-        "name": "Hot water night"
+        "name": "Hot water economy"
       },
       "hot_water_window": {
         "name": "Hot water charge window"
       },
       "hot_water_heating_night": {
-        "name": "Hot water night, heating season"
+        "name": "Hot water economy, heating season"
       },
       "hot_water_heating_window": {
         "name": "Hot water charge window, heating season"
@@ -655,7 +655,7 @@
           "boost": "Boost",
           "surplus": "Surplus",
           "charge_window": "Charge window",
-          "night": "Night",
+          "night": "Economy",
           "normal": "Normal"
         }
       },

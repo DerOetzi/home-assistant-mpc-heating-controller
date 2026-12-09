@@ -303,9 +303,9 @@ export const TRANSLATIONS = {
     hw_number_normal: "Normal",
     hw_number_surplus: "Surplus",
     hw_number_boost: "Boost",
-    hw_number_night: "Night",
+    hw_number_night: "Economy",
     hw_number_window: "Charge window",
-    hw_number_heating_night: "Night, heating season",
+    hw_number_heating_night: "Economy, heating season",
     hw_number_heating_window: "Charge window, heating season",
     hw_number_legionella: "Legionella protection",
 
@@ -609,9 +609,9 @@ export const TRANSLATIONS = {
     hw_number_normal: "Normal",
     hw_number_surplus: "Überschuss",
     hw_number_boost: "Boost",
-    hw_number_night: "Nacht",
+    hw_number_night: "Sparbetrieb",
     hw_number_window: "Ladefenster",
-    hw_number_heating_night: "Nacht Heizperiode",
+    hw_number_heating_night: "Sparbetrieb Heizperiode",
     hw_number_heating_window: "Ladefenster Heizperiode",
     hw_number_legionella: "Legionellenschutz",
 
