@@ -146,6 +146,33 @@ def test_boost_and_legionella_win() -> None:
     assert legionella.phase is HotWaterPhase.LEGIONELLA
 
 
+def test_charge_window_after_legionella_returns_to_its_own_target() -> None:
+    # 9 Dec: cycle done 14:37 in the charge window, tank 60 -> back to 50.
+    controller = HotWaterController(HotWaterConfig())
+    at = DAY.replace(hour=14)
+    hot = {"tank_c": 60.0, "heating_season": True}
+    legionella = controller.decide(
+        _inputs(at, current_target_c=51.0, legionella_active=True, **hot)
+    )
+    assert legionella.write == 60.0
+    after = controller.decide(_inputs(at, current_target_c=60.0, **hot))
+    assert after.phase is HotWaterPhase.CHARGE_WINDOW
+    assert after.write == 50.0
+    # Held while the heater still reports the old target.
+    pending = controller.decide(_inputs(at, current_target_c=60.0, **hot))
+    assert pending.write == 50.0
+    taken = controller.decide(_inputs(at, current_target_c=50.0, **hot))
+    assert taken.write is None
+
+
+def test_leftover_target_with_cold_tank_forces_a_charge() -> None:
+    controller = HotWaterController(HotWaterConfig())
+    at = DAY.replace(hour=14)
+    controller.decide(_inputs(at, current_target_c=60.0, legionella_active=True))
+    after = controller.decide(_inputs(at, current_target_c=60.0, tank_c=45.0))
+    assert after.write == 53.0
+
+
 def test_boost_expires() -> None:
     controller = HotWaterController(HotWaterConfig(boost_max_s=3600))
     assert not controller.boost_expired(True, 0.0)

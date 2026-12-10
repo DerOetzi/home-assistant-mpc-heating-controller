@@ -148,6 +148,10 @@ class HotWaterController:
         self.boost_since_ts: float | None = None
         self._grid_upper_since: float | None = None
         self._discharge_low = _Debounce()
+        self._last_phase: HotWaterPhase | None = None
+        # Target set on entering a phase over a higher leftover target,
+        # held until the heater has taken it.
+        self._entry_target: float | None = None
 
     def set_manual(self, manual: ManualMode, now_ts: float) -> None:
         self.manual = manual
@@ -209,6 +213,7 @@ class HotWaterController:
         phase, base = self._phase(inputs)
         current = inputs.current_target_c
         target = self._target(inputs, phase, base)
+        self._last_phase = phase
         write = None
         if current is None or not math.isclose(current, target):
             write = target
@@ -269,16 +274,40 @@ class HotWaterController:
         """The phase's target, lifted above the tank for a forced charge."""
         cfg = self.config
         current = inputs.current_target_c
+        tank = inputs.tank_c
+        if phase is not self._last_phase:
+            self._entry_target = None
+        entered = self._last_phase is not None and phase is not self._last_phase
+        if (
+            self._entry_target is not None
+            and current is not None
+            and current <= self._entry_target
+        ):
+            self._entry_target = None  # taken by the heater
         if not (cfg.forced_charge and phase in FORCED_PHASES):
             target = base
+        elif self._entry_target is not None:
+            target = self._entry_target
+        elif entered and current is not None and current > base:
+            # A higher target left by the previous phase (legionella, boost,
+            # surplus) is not this phase's: back to its own, forced only if
+            # the tank is still below it.
+            if tank is not None and tank >= base:
+                target = base
+            else:
+                target = min(
+                    max(base, (tank or 0.0) + cfg.reheat_hysteresis_k + 1),
+                    cfg.max_setpoint_c,
+                )
+            self._entry_target = float(round(target))
         elif current is not None and current >= base:
             # Keep a target already at or above the phase's own, so it does
             # not climb along with the heating tank.
             target = min(current, cfg.max_setpoint_c)
         else:
-            tank = inputs.tank_c if inputs.tank_c is not None else 0.0
             target = min(
-                max(base, tank + cfg.reheat_hysteresis_k + 1), cfg.max_setpoint_c
+                max(base, (tank or 0.0) + cfg.reheat_hysteresis_k + 1),
+                cfg.max_setpoint_c,
             )
         return float(round(target))
 

@@ -1387,7 +1387,7 @@ def test_hot_water_card_legionella_running(ctx) -> None:
     assert 'class="chip warn"' in html
     assert ">Auslass</span><span>✓<" in html and ">Rücklauf</span><span>✗<" in html
     assert 'class="error"' in html and "timeout" in html
-    assert 'class="name active" data-entity="number.ww_night">Nacht<' in html
+    assert 'class="name active" data-entity="number.ww_night">Sparbetrieb<' in html
 
 
 def test_hot_water_active_number(ctx) -> None:
