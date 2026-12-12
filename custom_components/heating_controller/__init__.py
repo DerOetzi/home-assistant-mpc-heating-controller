@@ -83,6 +83,9 @@ _REMOVED_PLANNER_KEYS = frozenset(
 # Minor version 3: the learner's tolerance is a constant.
 _REMOVED_TARGET_BAND_KEY = "target_band_c"
 _REMOVED_SETPOINT_MODE_KEY = "trv_setpoint_mode"
+# Minor version 5: comfort and PV boost are switches of the integration.
+_REMOVED_HELPER_KEYS = frozenset({"comfort_condition_entities", "pv_boost_entity"})
+_REMOVED_ROOM_HELPER_KEY = "room_comfort_condition_entities"
 
 
 RECALIBRATE_SCHEMA = vol.All(
@@ -263,11 +266,24 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
         return False
     if entry.minor_version < HUB_MINOR_VERSION:
-        removed = {_REMOVED_SETPOINT_MODE_KEY}
+        removed = set(_REMOVED_HELPER_KEYS)
+        if entry.minor_version < 4:
+            removed.add(_REMOVED_SETPOINT_MODE_KEY)
         if entry.minor_version < 3:
             removed.add(_REMOVED_TARGET_BAND_KEY)
         if entry.minor_version < 2:
             removed |= _REMOVED_PLANNER_KEYS
+        for subentry in list(entry.subentries.values()):
+            if _REMOVED_ROOM_HELPER_KEY in subentry.data:
+                hass.config_entries.async_update_subentry(
+                    entry,
+                    subentry,
+                    data={
+                        key: value
+                        for key, value in subentry.data.items()
+                        if key != _REMOVED_ROOM_HELPER_KEY
+                    },
+                )
         data = {key: value for key, value in entry.data.items() if key not in removed}
         hass.config_entries.async_update_entry(
             entry, data=data, minor_version=HUB_MINOR_VERSION

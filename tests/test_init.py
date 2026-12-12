@@ -242,7 +242,7 @@ async def test_migration_drops_the_planner_options_and_target_band(
     assert "mpc_hold_time_s" not in entry.data
     assert "target_band_c" not in entry.data
     assert "trv_setpoint_mode" not in entry.data
-    assert entry.minor_version == 4
+    assert entry.minor_version == 5
 
 
 async def test_migration_from_minor_version_3_drops_the_setpoint_mode(
@@ -259,7 +259,7 @@ async def test_migration_from_minor_version_3_drops_the_setpoint_mode(
     assert await async_migrate_entry(hass, entry)
 
     assert "trv_setpoint_mode" not in entry.data
-    assert entry.minor_version == 4
+    assert entry.minor_version == 5
 
 
 async def test_migration_from_minor_version_2_drops_the_target_band(
@@ -276,7 +276,43 @@ async def test_migration_from_minor_version_2_drops_the_target_band(
     assert await async_migrate_entry(hass, entry)
 
     assert "target_band_c" not in entry.data
-    assert entry.minor_version == 4
+    assert entry.minor_version == 5
+
+
+async def test_migration_from_minor_version_4_drops_the_helper_entities(
+    hass: HomeAssistant,
+) -> None:
+    from heating_controller import async_migrate_entry
+
+    entry = _hub_entry(_room_data(hass))
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        entry,
+        data={
+            **entry.data,
+            "comfort_condition_entities": ["input_boolean.comfort"],
+            "pv_boost_entity": "binary_sensor.pv_surplus",
+        },
+        minor_version=4,
+    )
+    subentry = entry.subentries[entry.entry_id]
+    hass.config_entries.async_update_subentry(
+        entry,
+        subentry,
+        data={
+            **subentry.data,
+            "room_comfort_condition_entities": ["input_boolean.guest"],
+        },
+    )
+
+    assert await async_migrate_entry(hass, entry)
+
+    assert "comfort_condition_entities" not in entry.data
+    assert "pv_boost_entity" not in entry.data
+    room = entry.subentries[entry.entry_id].data
+    assert "room_comfort_condition_entities" not in room
+    assert room["room_name"] == subentry.data["room_name"]
+    assert entry.minor_version == 5
 
 
 async def test_recalibrate_rejects_disturbance(

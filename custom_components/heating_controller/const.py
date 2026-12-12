@@ -8,8 +8,9 @@ DOMAIN = "heating_controller"
 # subentries.
 HUB_VERSION = 8
 # 2: the demand planner's options are gone. 3: the learner's tolerance is a
-# constant. 4: the TRVs only take the room's setpoint.
-HUB_MINOR_VERSION = 4
+# constant. 4: the TRVs only take the room's setpoint. 5: comfort and PV boost
+# come from the integration's switches, not from helper entities.
+HUB_MINOR_VERSION = 5
 
 DEFAULT_COMFORT_TEMPERATURE_C = 22.0
 DEFAULT_ECO_TEMPERATURE_OFFSET_C = -2.0
