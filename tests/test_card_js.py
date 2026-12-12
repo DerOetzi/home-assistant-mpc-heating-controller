@@ -1171,7 +1171,8 @@ def test_flow_card_renders(ctx) -> None:
     )
     assert (
         'class="term pending" data-entity="sensor.stell"' in html
-        and '>Offset</span><span>+3.0\u00a0K</span><span class="sub">Ist +2.0\u00a0K<' in html
+        and '>Offset</span><span>+3.0\u00a0K</span><span class="sub">Ist +2.0\u00a0K<'
+        in html
     )
     assert "Effektiv" not in html and "Reserve" not in html
     ctx.eval("FLOW_HASS.states['sensor.ist'].state = '3'")

@@ -383,9 +383,7 @@ def test_actuator_bound_against_the_corrected_base() -> None:
 
 def test_boost_target_gets_the_bump_from_the_heat_source_too() -> None:
     controller = FlowController(_config(), T0 - 3600)
-    decision = controller.decide(
-        _inputs(outdoor_c=0.0, boost_flow_c=45.0), CURVE, T0
-    )
+    decision = controller.decide(_inputs(outdoor_c=0.0, boost_flow_c=45.0), CURVE, T0)
     assert decision.source is FlowSource.BOOST
     assert decision.target_flow_c == 45.0
     assert decision.expected_flow_c == 47.0
