@@ -29,7 +29,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.sun import get_astral_event_date
 from homeassistant.util import slugify
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_time_changed,
     async_mock_service,
@@ -488,7 +488,8 @@ async def test_min_flow_reports_normal_mode_demand_while_forced_frost(
     assert coordinator.normal_result is not None
     assert coordinator.normal_hold_flow_temperature_c > 0
     assert (
-        coordinator.base_temperature_c == ENTRY_DATA["frost_protection_temperature_c"]
+        coordinator.mode_target_temperature_c
+        == ENTRY_DATA["frost_protection_temperature_c"]
     )
     assert coordinator.trv_active is False
     rating = coordinator.update_supply(time.time(), None, None)

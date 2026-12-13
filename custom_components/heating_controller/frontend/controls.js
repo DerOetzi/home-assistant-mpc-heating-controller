@@ -16,7 +16,7 @@
 // Individual builders take only the slice they need.
 
 import { MODE_COLORS, MODE_ICONS } from "./const.js";
-import { num, fixed, localeOf, isOn } from "./format.js";
+import { num, fixed, localeOf, isOn, modeOf, modeOptions } from "./format.js";
 import { t } from "./translations.js";
 
 // The modes are one choice, not three switches, so they are rendered as a
@@ -26,10 +26,10 @@ export const modeSegments = (roles, labels, { selectMode }) => {
   const row = document.createElement("div");
   row.className = "segmented";
 
-  for (const option of roles.mode.attributes.options ?? []) {
+  for (const option of modeOptions(roles.mode)) {
     if (option === "boost") continue; // has its own row
     const button = document.createElement("button");
-    button.className = `segment${roles.mode.state === option ? " active" : ""}`;
+    button.className = `segment${modeOf(roles.mode) === option ? " active" : ""}`;
     // Each segment carries its own mode colour, used for the active gradient
     // and for the hover tint -- so the colour always names the mode, never
     // just "selected".

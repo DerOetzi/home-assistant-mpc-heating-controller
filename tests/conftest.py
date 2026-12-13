@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
 
 REPO_ROOT = Path(__file__).parent.parent
 
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "custom_components"))
 
-pytest_plugins = "pytest_homeassistant_custom_component"
 
 import custom_components
 
@@ -35,3 +35,13 @@ def auto_enable_custom_integrations(
     hass: HomeAssistant, enable_custom_integrations: None
 ):
     yield
+
+
+@pytest.fixture(autouse=True)
+async def climate_component(hass: HomeAssistant) -> None:
+    """Set up the climate domain before a test stubs its services.
+
+    The integration's room climate loads the domain; done later, its entity
+    services would replace the stubs the tests record TRV writes with.
+    """
+    assert await async_setup_component(hass, "climate", {})

@@ -13,6 +13,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import (
+    COMFORT_TEMPERATURE_MAX_C,
+    COMFORT_TEMPERATURE_MIN_C,
+    COMFORT_TEMPERATURE_STEP_C,
     DEFAULT_COMFORT_TEMPERATURE_C,
     DEFAULT_ECO_TEMPERATURE_OFFSET_C,
     DEFAULT_SEASON_HOLD_THRESHOLD_H,
@@ -218,9 +221,9 @@ class ComfortTemperatureNumber(HeatingControllerEntity, _RestoredNumber):
     _attr_entity_category = EntityCategory.CONFIG
     _attr_device_class = NumberDeviceClass.TEMPERATURE
     _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-    _attr_native_min_value = 19.0
-    _attr_native_max_value = 24.0
-    _attr_native_step = 0.5
+    _attr_native_min_value = COMFORT_TEMPERATURE_MIN_C
+    _attr_native_max_value = COMFORT_TEMPERATURE_MAX_C
+    _attr_native_step = COMFORT_TEMPERATURE_STEP_C
     _attr_mode = NumberMode.SLIDER
     _restore_default = DEFAULT_COMFORT_TEMPERATURE_C
 

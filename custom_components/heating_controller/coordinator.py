@@ -778,6 +778,11 @@ class HeatingRoomCoordinator(Observable):
         self.blocked = True
         await self._async_recompute()
 
+    async def async_set_manual_comfort_temperature(self, value: float) -> None:
+        """A new comfort temperature, and the room held in comfort by hand."""
+        self.state.set_comfort_temperature(value)
+        await self.async_set_manual_heat_mode(HeatMode.COMFORT)
+
     async def async_unblock(self) -> None:
         self.blocked = False
         await self._async_recompute()
@@ -842,10 +847,6 @@ class HeatingRoomCoordinator(Observable):
     @property
     def current_heat_mode(self) -> HeatMode:
         return self.state.resolve_display_mode(self.blocked)
-
-    @property
-    def base_temperature_c(self) -> float:
-        return self.state.determine_base_target_temperature(self.current_heat_mode)
 
     @property
     def is_automation_active(self) -> bool:

@@ -6,7 +6,7 @@ from heating_controller import frontend
 from heating_controller.const import DOMAIN
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.core import HomeAssistant, ServiceCall
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from test_coordinator import _hub_entry, _room_data, _seed_entities
 
 

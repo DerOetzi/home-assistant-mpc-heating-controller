@@ -325,16 +325,30 @@
     }
   },
   "entity": {
-    "select": {
-      "heating_mode": {
-        "name": "Heating mode",
-        "state": {
-          "comfort": "Comfort",
-          "eco": "Eco",
-          "boost": "Boost",
-          "frost_protection": "Frost protection"
+    "climate": {
+      "room_climate": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "comfort": "Comfort",
+              "eco": "Eco",
+              "boost": "Boost",
+              "frost_protection": "Frost protection"
+            }
+          },
+          "applied_target_temperature_c": {
+            "name": "Setpoint applied to the TRVs"
+          },
+          "window_frost": {
+            "name": "Window frost"
+          },
+          "pv_boost": {
+            "name": "PV boost"
+          }
         }
-      },
+      }
+    },
+    "select": {
       "hot_water_mode": {
         "name": "Hot water mode",
         "state": {
@@ -516,12 +530,6 @@
       },
       "room_temperature": {
         "name": "Room temperature"
-      },
-      "target_temperature": {
-        "name": "Target temperature"
-      },
-      "base_temperature": {
-        "name": "Base temperature"
       },
       "ua_factor": {
         "name": "UA factor"

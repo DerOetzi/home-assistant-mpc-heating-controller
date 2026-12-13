@@ -108,8 +108,13 @@ class HeatingStateController:
             return self._comfort_temperature_c + self._config.boost_temperature_offset_c
         return self._config.frost_protection_temperature_c
 
+    @property
+    def is_pv_boost_applied(self) -> bool:
+        """The PV boost raises the setpoint: enabled and active."""
+        return self._config.pv_boost_enabled and self._pv_boost
+
     def effective_target_temperature(self, base_target_temperature_c: float) -> float:
-        if self._config.pv_boost_enabled and self._pv_boost:
+        if self.is_pv_boost_applied:
             return (
                 base_target_temperature_c + self._config.pv_boost_temperature_offset_c
             )

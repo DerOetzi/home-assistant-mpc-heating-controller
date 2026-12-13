@@ -113,6 +113,7 @@ RECALIBRATE_SCHEMA = vol.All(
 )
 
 PLATFORMS = [
+    Platform.CLIMATE,
     Platform.SELECT,
     Platform.BINARY_SENSOR,
     Platform.SENSOR,

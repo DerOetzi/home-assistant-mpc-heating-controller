@@ -9,7 +9,7 @@ day-to-day use — for what the fields of the hub and the rooms actually do, see
 ## Modes and setpoints
 
 - **Comfort** — the room's normal target temperature (the comfort-temperature slider on the
-  card).
+  card, or a setpoint on the room climate, which also holds comfort by hand).
 - **Eco** — comfort temperature plus the eco offset (normally negative, e.g. −2 °C) — a
   lower setback target, not a separate independent setpoint.
 - **Boost** — comfort temperature plus a fixed boost offset, for a temporary push above
@@ -28,6 +28,12 @@ on** — the hub's comfort switch (unless the room is set not to follow it) and 
 own comfort switch, if it has one. The hub's switch restores on, a room's own switch off.
 A room that follows neither stays on Eco until you switch it manually. The card shows only
 a room's own switch in its header; labels, icons or hiding it are set in the card.
+
+The room climate (`climate.<room>`) carries all of this: the preset is the room's mode,
+the HVAC mode tells automation (`auto`) from a hand-held comfort (`heat`) or frost
+protection (`off`), and its setpoint is the mode's target incl. PV boost. An open window
+leaves preset and setpoint alone; `window_frost` and `applied_target_temperature_c` show
+what the TRVs get instead.
 
 ## Reading the learning status
 
@@ -540,7 +546,7 @@ temperature and load to the TRVs), then the flow and hot water. On the timeout t
 warns `Starting after 180 s without …` with the entities still missing. A reload of the
 integration starts at once, after its own entities have restored comfort temperature, eco
 offset and the comfort switches, so no setpoint from the defaults reaches the TRVs or the
-learner. Until a room runs, its base temperature sensor is unavailable.
+learner. Until a room runs, its room climate is unavailable.
 
 A TRV entity the hub writes to (external temperature, load balancing, mean load) that
 comes back after being unavailable gets its value again at once.

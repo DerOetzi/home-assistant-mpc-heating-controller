@@ -6,9 +6,8 @@ export const DOMAIN = "heating_controller";
 
 // translation_key -> role. See docs/card-design.md.
 export const ROLES = {
-  heating_mode: "mode",
+  room_climate: "mode",
   heating_automation: "automation",
-  heating_unblock: "unblock",
   comfort_temperature: "comfort",
   eco_offset: "eco",
   room_temperature: "roomTemp",

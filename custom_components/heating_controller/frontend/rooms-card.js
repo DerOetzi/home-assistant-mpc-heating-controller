@@ -9,7 +9,7 @@
  */
 
 import { MODE_ICONS, MODE_COLORS } from "./const.js";
-import { num, withUnit, localeOf, isOn } from "./format.js";
+import { num, withUnit, localeOf, isOn, displayModeOf } from "./format.js";
 import { resolveRoles } from "./entities.js";
 import { escapeHtml } from "./curve.js";
 import {
@@ -353,7 +353,7 @@ export class HeatingControllerRoomsCard extends HTMLElement {
   _nameCell(room, roles, context) {
     const hass = this._hass;
     const boosting = Boolean(roles.boost?.attributes?.boost_active);
-    const mode = boosting ? "boost" : roles.mode?.state;
+    const mode = boosting ? "boost" : displayModeOf(roles.mode);
     const icon = MODE_ICONS[mode] ?? "mdi:radiator";
     const color = MODE_COLORS[mode] ?? "var(--state-icon-color)";
     const lead = context.leads.has(room.name);
@@ -364,7 +364,10 @@ export class HeatingControllerRoomsCard extends HTMLElement {
         hass,
         label
       )}</span></span>`;
-    const modeText = roles.mode && hass.formatEntityState ? hass.formatEntityState(roles.mode) : "";
+    const modeText =
+      roles.mode && hass.formatEntityAttributeValue
+        ? hass.formatEntityAttributeValue(roles.mode, "preset_mode")
+        : "";
     return this._cell(
       roles.mode,
       `<span class="room"><ha-icon icon="${icon}" style="color:${color}"></ha-icon>${escapeHtml(
@@ -385,7 +388,7 @@ export class HeatingControllerRoomsCard extends HTMLElement {
   }
 
   _targetC(roles) {
-    const target = Number.parseFloat(roles.target?.state);
+    const target = Number.parseFloat(roles.mode?.attributes?.temperature);
     return Number.isFinite(target)
       ? target
       : roles.gatedHold?.attributes?.calculation_target_temperature_c;
@@ -417,7 +420,7 @@ export class HeatingControllerRoomsCard extends HTMLElement {
     const boost = Number.parseFloat(roles.boost?.state);
     return [
       this._cell(roles.roomTemp, this._value(roles.roomTemp, 1, "°C")),
-      this._cell(roles.target ?? roles.gatedHold, withUnit(num(this._targetC(roles), 1, locale), "°C")),
+      this._cell(roles.mode ?? roles.gatedHold, withUnit(num(this._targetC(roles), 1, locale), "°C")),
       this._cell(supply, chip, "center", title),
       this._cell(
         roles.gatedHold,
@@ -473,7 +476,7 @@ export class HeatingControllerRoomsCard extends HTMLElement {
       this._cell(roles.roomTemp, this._value(roles.roomTemp, 1, "°C")),
       // The TRV whose target is shown; without one, the room's target.
       this._cell(
-        (trvTargetId && hass.states[trvTargetId]) || roles.target || roles.demand,
+        (trvTargetId && hass.states[trvTargetId]) || roles.mode || roles.demand,
         withUnit(num(trvTarget ?? this._targetC(roles), 1, locale), "°C")
       ),
       // Several TRVs stack as one tile each, captioned by their own labels.

@@ -16,7 +16,15 @@ import {
   MODE_COLORS,
   REQUIRED_ROLES,
 } from "./const.js";
-import { num, localeOf, isOn, entityValue } from "./format.js";
+import {
+  num,
+  localeOf,
+  isOn,
+  entityValue,
+  modeOf,
+  modeOptions,
+  displayModeOf,
+} from "./format.js";
 import {
   resolveRoles,
   managedDetailRows,
@@ -103,25 +111,24 @@ export class HeatingControllerCard extends HTMLElement {
   // ---------- derived state ----------
 
   _status(roles) {
-    const mode = roles.mode.state;
+    const mode = modeOf(roles.mode);
     const automation = isOn(roles.automation);
-    const options = roles.mode.attributes.options ?? [];
-    const labels = this._modeLabels(roles.mode, options);
+    const labels = this._modeLabels(roles.mode, modeOptions(roles.mode));
 
-    if (mode === "frost_protection" && automation) {
+    if (roles.mode.attributes.window_frost) {
       return { text: t(this._hass, "status_forced_frost"), forcedFrost: true };
     }
     const prefix = t(this._hass, automation ? "status_automatic" : "status_blocked");
     return { text: `${prefix} – ${labels[mode] ?? mode}`, forcedFrost: false };
   }
 
-  // Labels come from the translated select options, so the card never
-  // duplicates the integration's mode naming.
-  _modeLabels(modeState, options) {
+  // Labels come from the translated presets, so the card never duplicates
+  // the integration's mode naming.
+  _modeLabels(climate, options) {
     const labels = {};
     for (const option of options) {
-      labels[option] = this._hass.formatEntityState
-        ? this._hass.formatEntityState(modeState, option)
+      labels[option] = this._hass.formatEntityAttributeValue
+        ? this._hass.formatEntityAttributeValue(climate, "preset_mode", option)
         : option;
     }
     return labels;
@@ -139,9 +146,9 @@ export class HeatingControllerCard extends HTMLElement {
   }
 
   _selectMode(roles, option) {
-    this._callService("select", "select_option", {
+    this._callService("climate", "set_preset_mode", {
       entity_id: roles.mode.entity_id,
-      option,
+      preset_mode: option,
     });
   }
 
@@ -283,9 +290,10 @@ export class HeatingControllerCard extends HTMLElement {
     this.shadowRoot.getElementById("unblock").addEventListener("click", (ev) => {
       ev.stopPropagation();
       const roles = this._resolveEntities();
-      if (roles.unblock) {
-        this._callService("button", "press", { entity_id: roles.unblock.entity_id });
-      }
+      this._callService("climate", "set_hvac_mode", {
+        entity_id: roles.mode.entity_id,
+        hvac_mode: "auto",
+      });
     });
   }
 
@@ -331,7 +339,7 @@ export class HeatingControllerCard extends HTMLElement {
     // Only while the automation is blocked -- an always-visible button would
     // suggest there is something to do when there isn't.
     const unblock = root.getElementById("unblock");
-    unblock.hidden = isOn(roles.automation) || !roles.unblock;
+    unblock.hidden = isOn(roles.automation);
 
     const icon = root.getElementById("statusIcon");
     if (status.forcedFrost) icon.icon = "mdi:snowflake-alert";
@@ -339,7 +347,7 @@ export class HeatingControllerCard extends HTMLElement {
     else icon.icon = "mdi:stop-circle-outline";
     // The icon shape says what the controller is doing, the mode colour tints
     // both the glyph and the disc behind it — same split as the old card.
-    icon.style.setProperty("--hc-mode-color", MODE_COLORS[roles.mode.state] ?? "");
+    icon.style.setProperty("--hc-mode-color", MODE_COLORS[displayModeOf(roles.mode)] ?? "");
 
     // hass is reassigned on every state change anywhere in Home Assistant, many
     // times a minute. Rebuilding a block then throws away the element the mouse
@@ -354,7 +362,7 @@ export class HeatingControllerCard extends HTMLElement {
     );
     this._rebuildIf(
       "boost",
-      `${roles.mode.state}|${(roles.mode.attributes.options ?? []).join(",")}`,
+      `${modeOf(roles.mode)}|${modeOptions(roles.mode).join(",")}`,
       () => this._updateBoost(roles)
     );
     this._rebuildIf("details", this._detailSignature(roles), () =>
@@ -449,8 +457,8 @@ export class HeatingControllerCard extends HTMLElement {
   _controlSignature(roles) {
     const supply = roles.supply?.attributes ?? {};
     return [
-      roles.mode.state,
-      (roles.mode.attributes.options ?? []).join(","),
+      modeOf(roles.mode),
+      modeOptions(roles.mode).join(","),
       roles.comfort && this._effectiveValue(roles.comfort),
       roles.eco && this._effectiveValue(roles.eco),
       roles.supply?.state,
@@ -534,9 +542,9 @@ export class HeatingControllerCard extends HTMLElement {
   _updateBoost(roles) {
     const row = this.shadowRoot.getElementById("boostRow");
     row.textContent = "";
-    if (!(roles.mode.attributes.options ?? []).includes("boost")) return;
+    if (!modeOptions(roles.mode).includes("boost")) return;
     row.appendChild(
-      boostButton(this._hass, roles.mode.state === "boost", {
+      boostButton(this._hass, modeOf(roles.mode) === "boost", {
         selectMode: (option) => this._selectMode(roles, option),
       })
     );
@@ -612,7 +620,7 @@ export class HeatingControllerCard extends HTMLElement {
     const context = this._controlContext();
 
     container.appendChild(
-      modeSegments(roles, this._modeLabels(roles.mode, roles.mode.attributes.options ?? []), {
+      modeSegments(roles, this._modeLabels(roles.mode, modeOptions(roles.mode)), {
         selectMode: (option) => this._selectMode(roles, option),
       })
     );

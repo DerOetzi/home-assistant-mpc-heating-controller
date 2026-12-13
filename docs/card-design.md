@@ -45,7 +45,9 @@ map when you reorder or rename the row, but can't edit it.
 **Header** (always visible): a mode icon and status line — "Automatic"/"Blocked" plus the
 active mode, or "Frost protection enforced" if a window is open or the room's TRVs report as
 inactive. An **Unblock** button appears next to the title whenever the room is currently
-blocked (manually overridden); tapping the header itself expands or collapses the card.
+blocked (manually overridden); it sets the room climate to HVAC mode `auto`. Tapping the
+header itself expands or collapses the card. The mode is the room climate's preset; the
+switcher and Boost set it with `climate.set_preset_mode`.
 While a radiator stays cold although its valve is open (`binary_sensor.<room>_radiator_not_heating`,
 see the MPC guide's "Radiator check"), an amber radiator icon shows in the header, collapsed
 or not; its tooltip names the TRVs and tapping it opens that sensor.
@@ -183,7 +185,7 @@ title: Heizkurve                          # optional
 
 `custom:heating-controller-rooms-card` shows every room of the integration in one table,
 grouped by Home Assistant floor (lowest level first, rooms without a floor last). It needs
-no entities: rooms are the integration's devices with a heating mode. Inside a floor the
+no entities: rooms are the integration's devices with a room climate. Inside a floor the
 rooms follow `rooms:` (device ids or names), then the integration's own order. Tabs switch
 between three views; the last one picked is kept in the browser.
 

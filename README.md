@@ -29,14 +29,21 @@ purpose-built Lovelace card operates it.
   dimensions, or a fixed nominal power for towel radiators. The TRV regulates the room with
   its own PI; the room's demand is the highest valve opening its TRVs report (sensor
   "Valve opening", entity `heating_demand`).
-- **Comfort / eco / boost / frost-protection mode state machine** — a `select` entity per
-  room drives the active mode; `comfort`/`eco` setpoints are independently adjustable
-  `number` entities, boost applies a temporary offset on top of comfort, and frost
-  protection is the always-available floor.
+- **One climate entity per room** — `climate.<room>` shows the room temperature and the
+  setpoint of the room's mode; the mode (comfort/eco/boost/frost protection) is its preset.
+  HVAC mode `auto` follows the comfort conditions, `heat` holds comfort by hand, `off` holds
+  frost protection. Setting a temperature sets the comfort temperature and holds comfort, so
+  Assist's built-in intents ("set the living room to 22 degrees", "what is the temperature
+  in the living room") work without custom sentences. Attributes: `applied_target_temperature_c`
+  (what the TRVs get), `window_frost`, `pv_boost`.
+- **Comfort / eco / boost / frost-protection modes** — `comfort`/`eco` setpoints are
+  independently adjustable `number` entities, boost applies a temporary offset on top of
+  comfort, and frost protection is the always-available floor.
 - **Automatic vs. manually blocked operation** — a `binary_sensor` tracks whether the room is
   following its normal comfort/eco schedule or has been manually overridden; a dedicated
   `button` (and the `heating_controller.unblock` service, targetable at multiple rooms at
-  once) clears the override and resumes automatic mode.
+  once, or HVAC mode `auto` on the room climate) clears the override and resumes automatic
+  mode.
 - **Window contacts and comfort switches** — an open window drops the room to frost protection; the hub's
   comfort switch (off e.g. on holiday) puts every following room on eco, and a room can get
   a comfort switch of its own (e.g. a guest room), no helpers needed.
@@ -320,7 +327,7 @@ take extra `entities:` to show.
 
 ## Development
 
-Needs Python 3.14.2 or newer, like Home Assistant 2026.10, the oldest core the
+Needs Python 3.14.2 or newer, like Home Assistant 2026.12, the oldest core the
 integration supports.
 
 ```bash
@@ -331,7 +338,7 @@ mypy
 ```
 
 `pytest` runs against a real Home Assistant test harness
-(`pytest-homeassistant-custom-component`) plus a QuickJS-based harness that executes the
+(`pytest-homeassistant`) plus a QuickJS-based harness that executes the
 shipped Lovelace card's JavaScript directly, catching syntax errors that would otherwise
 only surface as "custom element not found" in a browser.
 

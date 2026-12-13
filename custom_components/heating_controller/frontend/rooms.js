@@ -5,10 +5,9 @@ import { DOMAIN } from "./const.js";
 
 // translation_key -> role, for every value the table shows.
 export const ROOM_TABLE_ROLES = {
-  heating_mode: "mode",
+  room_climate: "mode",
   heating_automation: "automation",
   room_temperature: "roomTemp",
-  target_temperature: "target",
   supply: "supply",
   heating_demand: "demand",
   gated_hold_flow_temperature: "gatedHold",
@@ -55,11 +54,11 @@ export const learningJudgement = (kind, state) => {
   return attention.includes(state) ? "attention" : "";
 };
 
-// Every device of the integration that is a room: it has a heating mode.
+// Every device of the integration that is a room: it has a room climate.
 export const roomDeviceIds = (hass) => {
   const ids = [];
   for (const entry of Object.values(hass?.entities ?? {})) {
-    if (entry.platform !== DOMAIN || entry.translation_key !== "heating_mode") continue;
+    if (entry.platform !== DOMAIN || entry.translation_key !== "room_climate") continue;
     if (entry.device_id && !ids.includes(entry.device_id)) ids.push(entry.device_id);
   }
   return ids;

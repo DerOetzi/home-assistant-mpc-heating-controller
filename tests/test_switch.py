@@ -3,7 +3,7 @@
 from heating_controller.const import DOMAIN, HeatMode
 from homeassistant.core import HomeAssistant, ServiceCall, State
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import mock_restore_cache
+from pytest_homeassistant.common import mock_restore_cache
 from test_binary_sensor import _setup
 from test_coordinator import _hub_entry, _room_data, _seed_entities
 
@@ -113,7 +113,7 @@ async def test_a_reload_starts_with_the_restored_switches(hass: HomeAssistant) -
 
     room = _room(hass)
     assert room.current_heat_mode == HeatMode.ECO
-    eco_c = room.base_temperature_c
+    eco_c = room.state.determine_base_target_temperature(room.current_heat_mode)
     assert written and set(written) == {eco_c}
     targets = {entry.target_temperature_c for entry in room.mpc._learner._ctx.history}
     assert targets == {eco_c}

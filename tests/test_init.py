@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Context, HomeAssistant, ServiceCall
 from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry, MockUser
+from pytest_homeassistant.common import MockConfigEntry, MockUser
 from test_coordinator import (
     ENTRY_DATA,
     TRV_EMITTER,
@@ -37,7 +37,7 @@ async def test_setup_entry_registers_service_and_entities(hass: HomeAssistant) -
     await hass.async_block_till_done()
 
     assert hass.services.has_service(DOMAIN, "unblock")
-    assert hass.states.get("select.wohnzimmer_heating_mode") is not None
+    assert hass.states.get("climate.wohnzimmer") is not None
     assert hass.states.get("button.wohnzimmer_unblock") is not None
 
     coordinator = hass.data[DOMAIN][entry.entry_id]
@@ -55,7 +55,7 @@ async def test_setup_entry_registers_service_and_entities(hass: HomeAssistant) -
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_heating_mode_unavailable_until_the_room_runs(
+async def test_room_climate_unavailable_until_the_room_runs(
     hass: HomeAssistant,
 ) -> None:
     _seed_entities(hass)
@@ -75,12 +75,12 @@ async def test_heating_mode_unavailable_until_the_room_runs(
     coordinator.running = False
     coordinator._notify_listeners()
     await hass.async_block_till_done()
-    assert hass.states.get("select.wohnzimmer_heating_mode").state == "unavailable"
+    assert hass.states.get("climate.wohnzimmer").state == "unavailable"
 
     coordinator.running = True
     coordinator._notify_listeners()
     await hass.async_block_till_done()
-    assert hass.states.get("select.wohnzimmer_heating_mode").state != "unavailable"
+    assert hass.states.get("climate.wohnzimmer").state != "unavailable"
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -404,7 +404,7 @@ async def test_removing_a_room_drops_its_stores_and_keeps_the_hub(
 
     assert entry.state is ConfigEntryState.LOADED
     assert entry.entry_id not in hass.data[DOMAIN]
-    assert _not_running(hass, "select.wohnzimmer_heating_mode")
+    assert _not_running(hass, "climate.wohnzimmer")
     leftover = LearningFactorsStore(hass, ENTRY_DATA["room_name"], entry.entry_id)
     assert await leftover.async_load() is None
 
@@ -460,7 +460,7 @@ async def test_disabling_a_room_device_takes_the_room_out_and_keeps_its_data(
     assert entry.state is ConfigEntryState.LOADED
     assert entry.entry_id not in hass.data[DOMAIN]
     assert entry.runtime_data.rooms == {}
-    assert _not_running(hass, "select.wohnzimmer_heating_mode")
+    assert _not_running(hass, "climate.wohnzimmer")
     kept = LearningFactorsStore(hass, ENTRY_DATA["room_name"], entry.entry_id)
     assert await kept.async_load() is not None
 

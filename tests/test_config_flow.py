@@ -3,7 +3,7 @@ from heating_controller.const import DOMAIN, HUB_TITLE, HUB_VERSION, SUBENTRY_TY
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from test_coordinator import (
     ENTRY_DATA,
     TRV_EMITTER,

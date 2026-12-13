@@ -435,60 +435,6 @@ class RoomTemperatureSensor(_DiagnosticSensor):
         }
 
 
-class TargetTemperatureSensor(_DiagnosticSensor):
-    """The room's setpoint in its current mode (comfort, eco, frost protection).
-
-    The applied setpoint differs while an open window forces frost protection.
-    """
-
-    _attr_translation_key = "target_temperature"
-    _attr_device_class = SensorDeviceClass.TEMPERATURE
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-
-    def __init__(self, coordinator: HeatingRoomCoordinator) -> None:
-        super().__init__(coordinator, "target_temperature")
-
-    @property
-    def available(self) -> bool:
-        """Until the startup gate opens, the mode and offsets are not settled."""
-        return self._coordinator.running
-
-    @property
-    def native_value(self) -> float | None:
-        return self._coordinator.normal_target_temperature_c
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        return {
-            "heat_mode": (
-                self._coordinator.normal_heat_mode.value
-                if self._coordinator.normal_heat_mode is not None
-                else None
-            ),
-            "applied_target_temperature_c": self._coordinator.mode_target_temperature_c,
-        }
-
-
-class BaseTemperatureSensor(_DiagnosticSensor):
-    _attr_translation_key = "base_temperature"
-    _attr_device_class = SensorDeviceClass.TEMPERATURE
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
-
-    def __init__(self, coordinator: HeatingRoomCoordinator) -> None:
-        super().__init__(coordinator, "base_temperature")
-
-    @property
-    def available(self) -> bool:
-        """Until the startup gate opens, the mode and offsets are not settled."""
-        return self._coordinator.running
-
-    @property
-    def native_value(self) -> float:
-        return self._coordinator.base_temperature_c
-
-
 class UaLearningStatusSensor(_DiagnosticSensor):
     """Where the heat balance for the heat-loss factor stands."""
 

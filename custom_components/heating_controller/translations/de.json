@@ -325,16 +325,30 @@
     }
   },
   "entity": {
-    "select": {
-      "heating_mode": {
-        "name": "Heizmodus",
-        "state": {
-          "comfort": "Komfort",
-          "eco": "Absenk",
-          "boost": "Boost",
-          "frost_protection": "Frostschutz"
+    "climate": {
+      "room_climate": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "comfort": "Komfort",
+              "eco": "Absenk",
+              "boost": "Boost",
+              "frost_protection": "Frostschutz"
+            }
+          },
+          "applied_target_temperature_c": {
+            "name": "An TRV gegebenes Soll"
+          },
+          "window_frost": {
+            "name": "Fensterfrost"
+          },
+          "pv_boost": {
+            "name": "PV-Boost"
+          }
         }
-      },
+      }
+    },
+    "select": {
       "hot_water_mode": {
         "name": "Warmwasser-Modus",
         "state": {
@@ -516,12 +530,6 @@
       },
       "room_temperature": {
         "name": "Raumtemperatur"
-      },
-      "target_temperature": {
-        "name": "Soll-Temperatur"
-      },
-      "base_temperature": {
-        "name": "Basistemperatur"
       },
       "ua_factor": {
         "name": "UA-Faktor"

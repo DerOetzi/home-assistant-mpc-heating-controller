@@ -7,7 +7,7 @@ from freezegun.api import FrozenDateTimeFactory
 from heating_controller.const import DOMAIN
 from heating_controller.control.write_budget import WritePriority
 from homeassistant.core import HomeAssistant, ServiceCall, State
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     async_fire_time_changed,
     mock_restore_cache,
 )

@@ -915,11 +915,11 @@ _ROOMS_HASS = """({
     d5: {name: 'Fremd'},
   },
   entities: {
-    'select.a': {platform: 'heating_controller', translation_key: 'heating_mode', device_id: 'd1'},
-    'select.b': {platform: 'heating_controller', translation_key: 'heating_mode', device_id: 'd2'},
-    'select.c': {platform: 'heating_controller', translation_key: 'heating_mode', device_id: 'd3'},
-    'select.d': {platform: 'heating_controller', translation_key: 'heating_mode', device_id: 'd4'},
-    'select.e': {platform: 'other', translation_key: 'heating_mode', device_id: 'd5'},
+    'climate.a': {platform: 'heating_controller', translation_key: 'room_climate', device_id: 'd1'},
+    'climate.b': {platform: 'heating_controller', translation_key: 'room_climate', device_id: 'd2'},
+    'climate.c': {platform: 'heating_controller', translation_key: 'room_climate', device_id: 'd3'},
+    'climate.d': {platform: 'heating_controller', translation_key: 'room_climate', device_id: 'd4'},
+    'climate.e': {platform: 'other', translation_key: 'room_climate', device_id: 'd5'},
     'sensor.f': {platform: 'heating_controller', translation_key: 'supply', device_id: 'd1'},
   },
 })"""
@@ -975,11 +975,10 @@ function add(device, key, id, state, attributes) {
 }
 function room(d, name, area, o) {
   DEV[d] = {name: name, area_id: area};
-  add(d, 'heating_mode', 'select.' + d, o.mode);
+  add(d, 'room_climate', 'climate.' + d, 'auto', {preset_mode: o.mode, temperature: o.soll});
   add(d, 'heating_automation', 'switch.' + d, 'on', {window_contact_entities: ['binary_sensor.' + d + '_win']});
   S['binary_sensor.' + d + '_win'] = {entity_id: 'binary_sensor.' + d + '_win', state: o.win ? 'on' : 'off', attributes: {}};
   add(d, 'room_temperature', 'sensor.' + d + '_t', o.t);
-  add(d, 'target_temperature', 'sensor.' + d + '_target', o.soll);
   add(d, 'supply', 'sensor.' + d + '_supply', o.supply, {opening_pct: o.dem, reason: o.reason, deficit_c: o.deficit, window_start: '2026-12-06T12:00:00+01:00'});
   var valves = {}, targets = {};
   o.valves.forEach(function (v, i) {
@@ -1058,7 +1057,7 @@ def test_rooms_card_renders_every_view(ctx, view) -> None:
         assert 'class="flow-room"' in html and 'class="muted"' in html
         assert ">44.2\u00a0°C<" in html or ">44,2\u00a0°C<" in html
         # The target opens the room's target temperature.
-        assert 'data-entity="sensor.wz_target"' in html
+        assert 'data-entity="climate.wz"' in html
     elif view == "radiators":
         assert ">Gross<" in html and ">Klein<" in html
         # Two TRVs: one tile each, captioned by their labels; one TRV: "Ventil".
@@ -1537,3 +1536,16 @@ def test_curve_card_draws_the_base_and_leaves_feedback_out(ctx) -> None:
         " || '' : ''; }).length"
     )
     assert fields == 2
+
+
+def test_room_climate_mode_helpers(ctx) -> None:
+    climate = (
+        "{attributes: {preset_mode: 'comfort',"
+        " preset_modes: ['comfort', 'eco'], window_frost: %s}}"
+    )
+    assert ctx.eval(f"modeOf({climate % 'false'})") == "comfort"
+    assert _json(ctx, f"modeOptions({climate % 'false'})") == ["comfort", "eco"]
+    assert ctx.eval(f"displayModeOf({climate % 'false'})") == "comfort"
+    # An open window forces frost protection; the mode stays.
+    assert ctx.eval(f"displayModeOf({climate % 'true'})") == "frost_protection"
+    assert _json(ctx, "modeOptions(undefined)") == []

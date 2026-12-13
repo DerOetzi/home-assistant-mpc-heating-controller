@@ -52,3 +52,10 @@ export const entityValue = (hass, stateObj, stateLabels) => {
 };
 
 export const isOn = (stateObj) => stateObj?.state === "on";
+
+// The room climate carries the room's mode as its preset. An open window
+// forces frost protection without changing the mode.
+export const modeOf = (climate) => climate?.attributes?.preset_mode;
+export const modeOptions = (climate) => climate?.attributes?.preset_modes ?? [];
+export const displayModeOf = (climate) =>
+  climate?.attributes?.window_frost ? "frost_protection" : modeOf(climate);

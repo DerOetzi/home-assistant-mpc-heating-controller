@@ -8,7 +8,7 @@ from heating_controller.coordinator import HeatingRoomCoordinator
 from heating_controller.profiles import StatusMatch, TrvBinding
 from heating_controller.room.trv_writer import trv_setpoint_c
 from homeassistant.core import HomeAssistant, ServiceCall, State
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from test_coordinator import (
     ADAPTATION_ENTITY,
     ENTRY_DATA,

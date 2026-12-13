@@ -10,11 +10,10 @@ dependencies = []
 test = [
     "pytest",
     "pytest-asyncio",
-    # 0.13.375 brings Home Assistant 2026.10, the oldest core this runs on.
-    "pytest-homeassistant-custom-component>=0.13.375",
+    "pytest-homeassistant>=2026.12.2",
     # The manifest depends on the frontend component (the integration ships a
     # Lovelace card), and setting that component up needs the real frontend
-    # package — pytest-homeassistant-custom-component does not pull it in.
+    # package — pytest-homeassistant does not pull it in.
     "home-assistant-frontend",
     # Runs the shipped Lovelace card in a real JS engine (ES2020, so it
     # understands ?. and ?? — esprima does not). Catches syntax errors that
