@@ -132,10 +132,6 @@ Laufend:
 - UA-Einschwingen nach Neustart A; Werte vor/nach nicht mischen.
 - Strecken ab Sonne 2 h unter: Starts vor 22:00 auf Drift prüfen.
 
-## Raum-Climate Restpunkte
-
-- Entblocken-Button und `binary_sensor.<raum>_heizautomatik` entfernen: Karte braucht vom Sensor noch `window_contact_entities` und `comfort_condition_entities` — erst ans Climate hängen.
-
 ## 6. Ladeplan Warmwasser (zurückgestellt bis Bedarf belegt)
 
 Ziel: Ladungen vorhersagen, Vorlauf vorher und in der Erholung anheben, gefährdete Räume dosiert vorheizen.

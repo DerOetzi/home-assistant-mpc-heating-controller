@@ -229,10 +229,10 @@ var hass = {
       device_id: "dev", platform: "heating_controller",
       translation_key: "room_temperature", entity_id: "sensor.katharina_raumtemperatur",
     },
-    "binary_sensor.katharina_heizautomatik": {
+    "climate.katharina": {
       device_id: "dev", platform: "heating_controller",
-      translation_key: "heating_automation",
-      entity_id: "binary_sensor.katharina_heizautomatik",
+      translation_key: "room_climate",
+      entity_id: "climate.katharina",
     },
     "sensor.katharina_heating_demand": {
       device_id: "dev", platform: "heating_controller",
@@ -248,9 +248,9 @@ var hass = {
         trv_temperatures: { "climate.gross": 21.1, "climate.klein": 21.2 },
       },
     },
-    "binary_sensor.katharina_heizautomatik": {
-      entity_id: "binary_sensor.katharina_heizautomatik",
-      state: "on",
+    "climate.katharina": {
+      entity_id: "climate.katharina",
+      state: "auto",
       attributes: {
         window_contact_entities: ["binary_sensor.fenster_a"],
       },
@@ -271,10 +271,7 @@ var roles = resolveRoles(hass, "dev");
 def test_resolve_roles_maps_by_translation_key(ctx) -> None:
     ctx.eval(_HASS_FIXTURE)
     assert ctx.eval("roles.roomTemp.entity_id") == "sensor.katharina_raumtemperatur"
-    assert (
-        ctx.eval("roles.automation.entity_id")
-        == "binary_sensor.katharina_heizautomatik"
-    )
+    assert ctx.eval("roles.mode.entity_id") == "climate.katharina"
 
 
 def test_radiator_alert_is_quiet_without_a_cold_radiator(ctx) -> None:
@@ -975,8 +972,7 @@ function add(device, key, id, state, attributes) {
 }
 function room(d, name, area, o) {
   DEV[d] = {name: name, area_id: area};
-  add(d, 'room_climate', 'climate.' + d, 'auto', {preset_mode: o.mode, temperature: o.soll});
-  add(d, 'heating_automation', 'switch.' + d, 'on', {window_contact_entities: ['binary_sensor.' + d + '_win']});
+  add(d, 'room_climate', 'climate.' + d, 'auto', {preset_mode: o.mode, temperature: o.soll, window_contact_entities: ['binary_sensor.' + d + '_win']});
   S['binary_sensor.' + d + '_win'] = {entity_id: 'binary_sensor.' + d + '_win', state: o.win ? 'on' : 'off', attributes: {}};
   add(d, 'room_temperature', 'sensor.' + d + '_t', o.t);
   add(d, 'supply', 'sensor.' + d + '_supply', o.supply, {opening_pct: o.dem, reason: o.reason, deficit_c: o.deficit, window_start: '2026-12-06T12:00:00+01:00'});

@@ -1,19 +1,16 @@
 from __future__ import annotations
 
-from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
+from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .coordinator import HeatingRoomCoordinator
 from .entity import (
     FlowEntity,
-    HeatingControllerEntity,
     HotWaterEntity,
     async_add_flow_entities,
     async_add_hot_water_entities,
-    async_add_room_entities,
 )
 from .flow_device import FlowDevice
 from .hot_water_device import HotWaterDevice
@@ -24,11 +21,6 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_room_entities(
-        entry,
-        async_add_entities,
-        lambda coordinator: [HeatingUnblockButton(coordinator)],
-    )
     async_add_hot_water_entities(
         entry,
         async_add_entities,
@@ -68,15 +60,3 @@ class LegionellaStartButton(HotWaterEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         self._hot_water.start_legionella()
-
-
-class HeatingUnblockButton(HeatingControllerEntity, ButtonEntity):
-    _attr_translation_key = "heating_unblock"
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_device_class = ButtonDeviceClass.RESTART
-
-    def __init__(self, coordinator: HeatingRoomCoordinator) -> None:
-        super().__init__(coordinator, "heating_unblock")
-
-    async def async_press(self) -> None:
-        await self._coordinator.async_unblock()

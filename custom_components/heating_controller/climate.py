@@ -18,6 +18,7 @@ from homeassistant.components.climate import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import (
@@ -25,6 +26,8 @@ from .const import (
     COMFORT_TEMPERATURE_MIN_C,
     COMFORT_TEMPERATURE_STEP_C,
     CONF_BOOST_ENABLED,
+    CONF_WINDOW_CONTACT_ENTITIES,
+    DOMAIN,
     HeatMode,
 )
 from .controller.mpc.results import RoomMpcError
@@ -57,6 +60,10 @@ class RoomClimate(HeatingControllerEntity, ClimateEntity):
     _attr_min_temp = COMFORT_TEMPERATURE_MIN_C
     _attr_max_temp = COMFORT_TEMPERATURE_MAX_C
     _attr_target_temperature_step = COMFORT_TEMPERATURE_STEP_C
+    # Configuration, not state: the card reads them, the recorder need not.
+    _unrecorded_attributes = frozenset(
+        {"window_contact_entities", "comfort_condition_entities"}
+    )
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE
         | ClimateEntityFeature.PRESET_MODE
@@ -118,7 +125,20 @@ class RoomClimate(HeatingControllerEntity, ClimateEntity):
                 self._coordinator.blocked
             ),
             "pv_boost": state.is_pv_boost_applied,
+            "window_contact_entities": list(
+                self._coordinator.data.get(CONF_WINDOW_CONTACT_ENTITIES, [])
+            ),
+            # The room's own comfort switch; the card shows it as a toggle.
+            "comfort_condition_entities": self._room_comfort_switches(),
         }
+
+    def _room_comfort_switches(self) -> list[str]:
+        if not self._coordinator.has_room_comfort_switch:
+            return []
+        entity_id = er.async_get(self.hass).async_get_entity_id(
+            "switch", DOMAIN, f"{self._coordinator.room_id}_comfort"
+        )
+        return [entity_id] if entity_id else []
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         await self._coordinator.async_set_manual_comfort_temperature(

@@ -35,15 +35,15 @@ purpose-built Lovelace card operates it.
   frost protection. Setting a temperature sets the comfort temperature and holds comfort, so
   Assist's built-in intents ("set the living room to 22 degrees", "what is the temperature
   in the living room") work without custom sentences. Attributes: `applied_target_temperature_c`
-  (what the TRVs get), `window_frost`, `pv_boost`.
+  (what the TRVs get), `window_frost`, `pv_boost`, and for the card `window_contact_entities`
+  and `comfort_condition_entities`.
 - **Comfort / eco / boost / frost-protection modes** — `comfort`/`eco` setpoints are
   independently adjustable `number` entities, boost applies a temporary offset on top of
   comfort, and frost protection is the always-available floor.
-- **Automatic vs. manually blocked operation** — a `binary_sensor` tracks whether the room is
-  following its normal comfort/eco schedule or has been manually overridden; a dedicated
-  `button` (and the `heating_controller.unblock` service, targetable at multiple rooms at
-  once, or HVAC mode `auto` on the room climate) clears the override and resumes automatic
-  mode.
+- **Automatic vs. manually held operation** — the room climate's HVAC mode is `auto` while
+  the room follows its comfort conditions; choosing a preset, a setpoint, `heat` or `off`
+  holds it by hand until it is set back to `auto` (one or several rooms in one
+  `climate.set_hvac_mode` call).
 - **Window contacts and comfort switches** — an open window drops the room to frost protection; the hub's
   comfort switch (off e.g. on holiday) puts every following room on eco, and a room can get
   a comfort switch of its own (e.g. a guest room), no helpers needed.

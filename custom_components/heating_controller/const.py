@@ -165,7 +165,6 @@ ROOM_KEYS = (
     CONF_OPAQUE_SURFACES,
 )
 
-SERVICE_UNBLOCK = "unblock"
 SERVICE_RECALIBRATE = "recalibrate"
 ATTR_UA_FACTOR = "ua_factor"
 ATTR_CAPACITY_FACTOR = "capacity_factor"

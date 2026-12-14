@@ -7,7 +7,6 @@ export const DOMAIN = "heating_controller";
 // translation_key -> role. See docs/card-design.md.
 export const ROLES = {
   room_climate: "mode",
-  heating_automation: "automation",
   comfort_temperature: "comfort",
   eco_offset: "eco",
   room_temperature: "roomTemp",
@@ -17,7 +16,7 @@ export const ROLES = {
   additional_heat: "additionalHeat",
 };
 
-export const REQUIRED_ROLES = ["mode", "automation"];
+export const REQUIRED_ROLES = ["mode"];
 
 export const MODE_ICONS = {
   comfort: "mdi:sun-thermometer",

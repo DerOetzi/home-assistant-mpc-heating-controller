@@ -1,6 +1,6 @@
 import probatio as vol
 import pytest
-from heating_controller.const import DOMAIN, HeatMode
+from heating_controller.const import DOMAIN
 from heating_controller.controller.mpc.types import LearningFactors
 from heating_controller.store import LearningFactorsStore
 from homeassistant.config_entries import ConfigEntryState
@@ -36,21 +36,12 @@ async def test_setup_entry_registers_service_and_entities(hass: HomeAssistant) -
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert hass.services.has_service(DOMAIN, "unblock")
+    assert hass.services.has_service(DOMAIN, "recalibrate")
     assert hass.states.get("climate.wohnzimmer") is not None
-    assert hass.states.get("button.wohnzimmer_unblock") is not None
-
-    coordinator = hass.data[DOMAIN][entry.entry_id]
-    await coordinator.async_set_manual_heat_mode(HeatMode.ECO)
-    assert coordinator.is_automation_active is False
-
-    await hass.services.async_call(
-        DOMAIN,
-        "unblock",
-        {"entity_id": "button.wohnzimmer_unblock"},
-        blocking=True,
-    )
-    assert coordinator.is_automation_active is True
+    # The room climate's HVAC mode auto replaced both.
+    assert not hass.services.has_service(DOMAIN, "unblock")
+    assert hass.states.get("button.wohnzimmer_unblock") is None
+    assert hass.states.get("binary_sensor.wohnzimmer_heating_automation") is None
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -153,7 +144,7 @@ async def test_recalibrate_sets_both_factors_and_persists_them(
         DOMAIN,
         "recalibrate",
         {
-            "entity_id": "button.wohnzimmer_unblock",
+            "entity_id": "climate.wohnzimmer",
             "ua_factor": 1.2,
             "capacity_factor": 0.8,
         },
@@ -181,7 +172,7 @@ async def test_recalibrate_keeps_a_factor_that_is_left_out(
     await hass.services.async_call(
         DOMAIN,
         "recalibrate",
-        {"entity_id": "button.wohnzimmer_unblock", "ua_factor": 1.0},
+        {"entity_id": "climate.wohnzimmer", "ua_factor": 1.0},
         blocking=True,
         context=Context(user_id=hass_admin_user.id),
     )
@@ -206,7 +197,7 @@ async def test_recalibrate_resets_gains_and_keeps_the_factors(
     await hass.services.async_call(
         DOMAIN,
         "recalibrate",
-        {"entity_id": "button.wohnzimmer_unblock", "reset_gains": True},
+        {"entity_id": "climate.wohnzimmer", "reset_gains": True},
         blocking=True,
         context=Context(user_id=hass_admin_user.id),
     )
@@ -325,7 +316,7 @@ async def test_recalibrate_rejects_disturbance(
             DOMAIN,
             "recalibrate",
             {
-                "entity_id": "button.wohnzimmer_unblock",
+                "entity_id": "climate.wohnzimmer",
                 "ua_factor": 1.0,
                 "disturbance_w": 0,
             },
@@ -345,7 +336,7 @@ async def test_recalibrate_needs_at_least_one_factor(
         await hass.services.async_call(
             DOMAIN,
             "recalibrate",
-            {"entity_id": "button.wohnzimmer_unblock"},
+            {"entity_id": "climate.wohnzimmer"},
             blocking=True,
             context=Context(user_id=hass_admin_user.id),
         )
@@ -362,7 +353,7 @@ async def test_recalibrate_rejects_a_factor_out_of_range(
         await hass.services.async_call(
             DOMAIN,
             "recalibrate",
-            {"entity_id": "button.wohnzimmer_unblock", "ua_factor": 2.5},
+            {"entity_id": "climate.wohnzimmer", "ua_factor": 2.5},
             blocking=True,
             context=Context(user_id=hass_admin_user.id),
         )
@@ -380,7 +371,7 @@ async def test_recalibrate_is_admin_only(
         await hass.services.async_call(
             DOMAIN,
             "recalibrate",
-            {"entity_id": "button.wohnzimmer_unblock", "ua_factor": 1.5},
+            {"entity_id": "climate.wohnzimmer", "ua_factor": 1.5},
             blocking=True,
             context=Context(user_id=hass_read_only_user.id),
         )

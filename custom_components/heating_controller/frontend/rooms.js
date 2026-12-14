@@ -6,7 +6,6 @@ import { DOMAIN } from "./const.js";
 // translation_key -> role, for every value the table shows.
 export const ROOM_TABLE_ROLES = {
   room_climate: "mode",
-  heating_automation: "automation",
   room_temperature: "roomTemp",
   supply: "supply",
   heating_demand: "demand",

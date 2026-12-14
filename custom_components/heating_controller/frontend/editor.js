@@ -295,7 +295,7 @@ export class HeatingControllerCardEditor extends HTMLElement {
   // comes from the room's own configuration.
   _conditionEditorItems() {
     const roles = resolveRoles(this._hass, this._config.device);
-    const actualIds = roles.automation?.attributes?.comfort_condition_entities ?? [];
+    const actualIds = roles.mode?.attributes?.comfort_condition_entities ?? [];
     const used = new Set();
     const items = [];
 
@@ -313,7 +313,7 @@ export class HeatingControllerCardEditor extends HTMLElement {
 
   _setConditions(items) {
     const roles = resolveRoles(this._hass, this._config.device);
-    const defaultIds = roles.automation?.attributes?.comfort_condition_entities ?? [];
+    const defaultIds = roles.mode?.attributes?.comfort_condition_entities ?? [];
     // As long as nothing is touched, omit the config entirely -- same
     // pristine-detection as _setDetail.
     const pristine =
@@ -447,7 +447,7 @@ export class HeatingControllerCardEditor extends HTMLElement {
       this._config[CONDITION_KEY] ?? null,
       managedDetailRows(this._hass, roles).map((row) => row.key),
       managedHeaderRows(this._hass, roles).map((row) => row.key),
-      roles.automation?.attributes?.comfort_condition_entities ?? null,
+      roles.mode?.attributes?.comfort_condition_entities ?? null,
     ]);
     const lists = this.shadowRoot.getElementById("lists");
     if (this._listsSignature === signature && lists.childElementCount) return;

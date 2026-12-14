@@ -9,11 +9,9 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_WINDOW_CONTACT_ENTITIES, DOMAIN
 from .coordinator import HeatingRoomCoordinator
 from .entity import (
     HeatingControllerEntity,
@@ -56,7 +54,6 @@ async def async_setup_entry(
         entry,
         async_add_entities,
         lambda coordinator: [
-            HeatingAutomationBinarySensor(coordinator),
             RadiatorNotHeatingBinarySensor(coordinator),
         ],
     )
@@ -200,37 +197,6 @@ class HeatingSeasonSwitchOffBinarySensor(_HeatingSeasonBinarySensor):
     @property
     def is_on(self) -> bool:
         return self._hub.season.switch_off_recommended
-
-
-class HeatingAutomationBinarySensor(HeatingControllerEntity, BinarySensorEntity):
-    _attr_translation_key = "heating_automation"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_device_class = BinarySensorDeviceClass.RUNNING
-
-    def __init__(self, coordinator: HeatingRoomCoordinator) -> None:
-        super().__init__(coordinator, "heating_automation")
-
-    @property
-    def is_on(self) -> bool:
-        return self._coordinator.is_automation_active
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        return {
-            "window_contact_entities": list(
-                self._coordinator.data.get(CONF_WINDOW_CONTACT_ENTITIES, [])
-            ),
-            # The room's own comfort switch; the card shows it as a toggle.
-            "comfort_condition_entities": self._room_comfort_switches(),
-        }
-
-    def _room_comfort_switches(self) -> list[str]:
-        if not self._coordinator.has_room_comfort_switch:
-            return []
-        entity_id = er.async_get(self.hass).async_get_entity_id(
-            "switch", DOMAIN, f"{self._coordinator.room_id}_comfort"
-        )
-        return [entity_id] if entity_id else []
 
 
 class RadiatorNotHeatingBinarySensor(HeatingControllerEntity, BinarySensorEntity):

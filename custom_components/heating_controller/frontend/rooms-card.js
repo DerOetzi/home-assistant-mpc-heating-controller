@@ -460,7 +460,7 @@ export class HeatingControllerRoomsCard extends HTMLElement {
       .join("");
     const trvTargetId = trvs.find((entityId) => targets[entityId] != null);
     const trvTarget = trvTargetId ? targets[trvTargetId] : undefined;
-    const contacts = roles.automation?.attributes?.window_contact_entities ?? [];
+    const contacts = roles.mode?.attributes?.window_contact_entities ?? [];
     const open = contacts.filter((entityId) => isOn(hass.states[entityId]));
     const windowIcon = contacts.length
       ? `<ha-icon icon="${open.length ? "mdi:window-open-variant" : "mdi:window-closed-variant"}" class="${

@@ -24,6 +24,7 @@ import {
   modeOf,
   modeOptions,
   displayModeOf,
+  isAutomatic,
 } from "./format.js";
 import {
   resolveRoles,
@@ -112,7 +113,7 @@ export class HeatingControllerCard extends HTMLElement {
 
   _status(roles) {
     const mode = modeOf(roles.mode);
-    const automation = isOn(roles.automation);
+    const automation = isAutomatic(roles.mode);
     const labels = this._modeLabels(roles.mode, modeOptions(roles.mode));
 
     if (roles.mode.attributes.window_frost) {
@@ -135,7 +136,7 @@ export class HeatingControllerCard extends HTMLElement {
   }
 
   _openWindows(roles) {
-    const contacts = roles.automation.attributes.window_contact_entities ?? [];
+    const contacts = roles.mode.attributes.window_contact_entities ?? [];
     return contacts.filter((entityId) => isOn(this._hass.states[entityId]));
   }
 
@@ -339,11 +340,11 @@ export class HeatingControllerCard extends HTMLElement {
     // Only while the automation is blocked -- an always-visible button would
     // suggest there is something to do when there isn't.
     const unblock = root.getElementById("unblock");
-    unblock.hidden = isOn(roles.automation);
+    unblock.hidden = isAutomatic(roles.mode);
 
     const icon = root.getElementById("statusIcon");
     if (status.forcedFrost) icon.icon = "mdi:snowflake-alert";
-    else if (isOn(roles.automation)) icon.icon = "mdi:auto-mode";
+    else if (isAutomatic(roles.mode)) icon.icon = "mdi:auto-mode";
     else icon.icon = "mdi:stop-circle-outline";
     // The icon shape says what the controller is doing, the mode colour tints
     // both the glyph and the disc behind it — same split as the old card.
@@ -475,7 +476,7 @@ export class HeatingControllerCard extends HTMLElement {
   // hidden flags win, entries no longer reported by the device drop out,
   // newly reported ones append at the end.
   _conditionEntries(roles) {
-    const actualIds = roles.automation.attributes.comfort_condition_entities ?? [];
+    const actualIds = roles.mode.attributes.comfort_condition_entities ?? [];
     const configured = normalizeItems(this._config[CONDITION_KEY]);
     const used = new Set();
     const entries = [];
@@ -688,7 +689,7 @@ export class HeatingControllerCard extends HTMLElement {
   _refreshControls() {
     if (!this._hass || !this._rendered) return;
     const roles = this._resolveEntities();
-    if (!roles.mode || !roles.automation) return;
+    if (!roles.mode) return;
     this._rebuildIf("controls", this._controlSignature(roles), () =>
       this._updateControls(roles)
     );

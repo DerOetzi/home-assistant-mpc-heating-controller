@@ -37,7 +37,6 @@ from .const import (
     HUB_MINOR_VERSION,
     HUB_VERSION,
     SERVICE_RECALIBRATE,
-    SERVICE_UNBLOCK,
     SUBENTRY_TYPE_FLOW,
     SUBENTRY_TYPE_HOT_WATER,
     SUBENTRY_TYPE_ROOM,
@@ -343,12 +342,8 @@ def _referenced_coordinators(
 
 
 def _async_register_services(hass: HomeAssistant) -> None:
-    if hass.services.has_service(DOMAIN, SERVICE_UNBLOCK):
+    if hass.services.has_service(DOMAIN, SERVICE_RECALIBRATE):
         return
-
-    async def async_handle_unblock(call: ServiceCall) -> None:
-        for coordinator in _referenced_coordinators(hass, call):
-            await coordinator.async_unblock()
 
     async def async_handle_recalibrate(call: ServiceCall) -> None:
         for coordinator in _referenced_coordinators(hass, call):
@@ -358,7 +353,6 @@ def _async_register_services(hass: HomeAssistant) -> None:
                 call.data.get(ATTR_RESET_GAINS, False),
             )
 
-    hass.services.async_register(DOMAIN, SERVICE_UNBLOCK, async_handle_unblock)
     async_register_admin_service(
         hass,
         DOMAIN,

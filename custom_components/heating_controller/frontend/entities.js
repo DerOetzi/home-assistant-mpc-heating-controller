@@ -106,7 +106,7 @@ export const managedDetailRows = (hass, roles) => {
     });
   }
 
-  const contacts = roles.automation?.attributes?.window_contact_entities ?? [];
+  const contacts = roles.mode?.attributes?.window_contact_entities ?? [];
   for (const entityId of contacts) {
     const stateObj = hass.states[entityId];
     if (!stateObj) continue;

@@ -344,6 +344,12 @@
           },
           "pv_boost": {
             "name": "PV-Boost"
+          },
+          "window_contact_entities": {
+            "name": "Fensterkontakte"
+          },
+          "comfort_condition_entities": {
+            "name": "Komfortbedingungen"
           }
         }
       }
@@ -359,9 +365,6 @@
       }
     },
     "binary_sensor": {
-      "heating_automation": {
-        "name": "Heizautomatik"
-      },
       "radiator_not_heating": {
         "name": "Heizkörper heizt nicht"
       },
@@ -385,9 +388,6 @@
       }
     },
     "button": {
-      "heating_unblock": {
-        "name": "Entblocken"
-      },
       "flow_feedback_reset": {
         "name": "Rückkopplung zurücksetzen"
       },
@@ -721,10 +721,6 @@
     }
   },
   "services": {
-    "unblock": {
-      "name": "Entblocken",
-      "description": "Hebt die manuelle Blockierung für einen oder mehrere Räume auf und lässt die automatische Komfort-/Absenk-Auswahl wieder zu."
-    },
     "recalibrate": {
       "name": "Neu kalibrieren",
       "description": "Setzt die gelernten UA- und Kapazitätsfaktoren eines oder mehrerer Räume oder setzt deren gelernte Gewinne zurück. Ein weggelassener Wert bleibt unverändert; 1.0 setzt einen Faktor zurück. Nur für Admins.",

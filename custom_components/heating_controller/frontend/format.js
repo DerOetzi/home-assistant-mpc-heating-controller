@@ -59,3 +59,5 @@ export const modeOf = (climate) => climate?.attributes?.preset_mode;
 export const modeOptions = (climate) => climate?.attributes?.preset_modes ?? [];
 export const displayModeOf = (climate) =>
   climate?.attributes?.window_frost ? "frost_protection" : modeOf(climate);
+// HVAC mode auto: the comfort conditions choose the mode, nothing holds it.
+export const isAutomatic = (climate) => climate?.state === "auto";

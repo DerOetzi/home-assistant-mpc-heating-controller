@@ -1,4 +1,4 @@
-"""The heating_automation attributes are public API consumed by the Lovelace card."""
+"""Binary sensors, and the room climate attributes the Lovelace card reads."""
 
 from heating_controller.const import DOMAIN
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -26,7 +26,7 @@ async def _setup(hass: HomeAssistant, data: dict) -> None:
 async def test_exposes_configured_window_contacts(hass: HomeAssistant) -> None:
     await _setup(hass, _room_data(hass))
 
-    state = hass.states.get("binary_sensor.wohnzimmer_heating_automation")
+    state = hass.states.get("climate.wohnzimmer")
     assert state is not None
     assert state.attributes["window_contact_entities"] == [
         "binary_sensor.fenster_wohnzimmer"
@@ -37,7 +37,7 @@ async def test_window_contacts_empty_when_room_has_none(hass: HomeAssistant) -> 
     data = {**_room_data(hass), "window_contact_entities": []}
     await _setup(hass, data)
 
-    state = hass.states.get("binary_sensor.wohnzimmer_heating_automation")
+    state = hass.states.get("climate.wohnzimmer")
     assert state is not None
     assert state.attributes["window_contact_entities"] == []
 
@@ -46,7 +46,7 @@ async def test_window_contacts_present_when_key_missing(hass: HomeAssistant) -> 
     data = {k: v for k, v in _room_data(hass).items() if k != "window_contact_entities"}
     await _setup(hass, data)
 
-    state = hass.states.get("binary_sensor.wohnzimmer_heating_automation")
+    state = hass.states.get("climate.wohnzimmer")
     assert state is not None
     assert state.attributes["window_contact_entities"] == []
 
@@ -54,7 +54,7 @@ async def test_window_contacts_present_when_key_missing(hass: HomeAssistant) -> 
 async def test_exposes_the_room_comfort_switch(hass: HomeAssistant) -> None:
     await _setup(hass, {**_room_data(hass), "room_comfort_switch": True})
 
-    state = hass.states.get("binary_sensor.wohnzimmer_heating_automation")
+    state = hass.states.get("climate.wohnzimmer")
     assert state is not None
     (switch_id,) = state.attributes["comfort_condition_entities"]
     switch = hass.states.get(switch_id)
@@ -66,7 +66,7 @@ async def test_no_comfort_switch_on_the_card_without_one(hass: HomeAssistant) ->
     assert "room_comfort_switch" not in _room_data(hass)
     await _setup(hass, _room_data(hass))
 
-    state = hass.states.get("binary_sensor.wohnzimmer_heating_automation")
+    state = hass.states.get("climate.wohnzimmer")
     assert state is not None
     assert state.attributes["comfort_condition_entities"] == []
     assert not [

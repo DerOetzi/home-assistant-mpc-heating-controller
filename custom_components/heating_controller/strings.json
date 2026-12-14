@@ -344,6 +344,12 @@
           },
           "pv_boost": {
             "name": "PV boost"
+          },
+          "window_contact_entities": {
+            "name": "Window contacts"
+          },
+          "comfort_condition_entities": {
+            "name": "Comfort conditions"
           }
         }
       }
@@ -359,9 +365,6 @@
       }
     },
     "binary_sensor": {
-      "heating_automation": {
-        "name": "Heating automation"
-      },
       "radiator_not_heating": {
         "name": "Radiator not heating"
       },
@@ -385,9 +388,6 @@
       }
     },
     "button": {
-      "heating_unblock": {
-        "name": "Unblock"
-      },
       "flow_feedback_reset": {
         "name": "Reset flow feedback"
       },
@@ -721,10 +721,6 @@
     }
   },
   "services": {
-    "unblock": {
-      "name": "Unblock",
-      "description": "Clear a manual-override block for one or more rooms and let automatic comfort/eco selection resume."
-    },
     "recalibrate": {
       "name": "Recalibrate",
       "description": "Set the learned UA and capacity factors of one or more rooms, or reset their learned gains. A value left out stays unchanged; pass 1.0 to reset a factor. Admin only.",
