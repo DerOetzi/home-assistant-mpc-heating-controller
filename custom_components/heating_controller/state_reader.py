@@ -6,6 +6,7 @@ from typing import Any
 
 from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
+from homeassistant.util import dt as dt_util
 
 
 def available_state(hass: HomeAssistant, entity_id: str | None) -> State | None:
@@ -31,6 +32,17 @@ def to_float(value: Any) -> float | None:
 def state_float(state: State | None) -> float | None:
     """The state as a number; None without a state or a number in it."""
     return None if state is None else to_float(state.state)
+
+
+def state_timestamp(state: State | None) -> float | None:
+    """The time a timestamp sensor shows; None without a state or a time in it.
+
+    At most the time of the report itself: a clock that runs ahead must not
+    make a device look current for longer.
+    """
+    if state is None or (parsed := dt_util.parse_datetime(state.state)) is None:
+        return None
+    return min(parsed.timestamp(), state.last_reported.timestamp())
 
 
 def attribute_float(state: State | None, name: str) -> float | None:

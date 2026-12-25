@@ -465,8 +465,9 @@ full output, 50 % about 87 %. A TRV without such an entity counts with the room'
 reported opening. If the entity goes stale or
 unavailable, the room's learning stops (status
 `valve_position_missing`) until it reports again. The same holds once the TRV reported
-nothing for 75 minutes, neither its opening nor its own temperature (an unchanged opening is
-not reported again; a TRV with constant values reports about once an hour). The room's demand is the highest opening among the TRVs with a
+nothing for 75 minutes: neither its opening nor its own temperature, nor any message by its
+`last_seen` sensor (Zigbee2MQTT). Home Assistant does not count a repeated value as a report,
+so without `last_seen` a TRV whose values stay exactly the same can look silent. The room's demand is the highest opening among the TRVs with a
 current one; with none it is unknown and the radiators are not checked. A room none of whose TRVs has such an
 entity never learns: without a measured opening it has no heat to balance.
 

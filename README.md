@@ -245,8 +245,8 @@ temperature range and step come from the climate entity:
 
 | Device | Integration | Entities used |
 |---|---|---|
-| Danfoss Ally (014G2461) | Zigbee2MQTT | climate, `pi_heating_demand` (valve opening), `heat_available`, `adaptation_run_status`, `mounted_mode_active` |
-| Danfoss Ally (eTRV0100, eTRV0101, eTRV0103) | ZHA | the same; not yet tested on a real device |
+| Danfoss Ally (014G2461) | Zigbee2MQTT | climate, `pi_heating_demand` (valve opening), `heat_available`, `adaptation_run_status`, `mounted_mode_active`, `last_seen` (sign of life) |
+| Danfoss Ally (eTRV0100, eTRV0101, eTRV0103) | ZHA | the same without `last_seen`; not yet tested on a real device |
 
 Only devices with a profile can be picked. For another model please
 [open an issue](https://github.com/DerOetzi/home-assistant-mpc-heating-controller/issues)

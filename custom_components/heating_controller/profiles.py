@@ -38,6 +38,7 @@ ROLE_RADIATOR_COVERED = "radiator_covered"
 ROLE_LOAD_BALANCING = "load_balancing"
 ROLE_LOAD_ESTIMATE = "load_estimate"
 ROLE_LOAD_ROOM_MEAN = "load_room_mean"
+ROLE_LAST_SEEN = "last_seen"
 
 _ENTITY_SCHEMA = vol.Schema(
     {
@@ -113,6 +114,8 @@ PROFILE_SCHEMA = vol.Schema(
             vol.Optional(ROLE_LOAD_BALANCING): _ENTITY_SCHEMA,
             vol.Optional(ROLE_LOAD_ESTIMATE): _ENTITY_SCHEMA,
             vol.Optional(ROLE_LOAD_ROOM_MEAN): _ENTITY_SCHEMA,
+            # A timestamp sensor: when the TRV last sent anything at all.
+            vol.Optional(ROLE_LAST_SEEN): _ENTITY_SCHEMA,
         },
     }
 )
@@ -207,6 +210,7 @@ class TrvBinding:
     load_balancing_entity: str | None = None
     load_estimate_entity: str | None = None
     load_room_mean_entity: str | None = None
+    last_seen_entity: str | None = None
 
     @property
     def load_sharing(self) -> LoadSharingEntities | None:
@@ -243,6 +247,7 @@ class TrvBinding:
                 self.load_balancing_entity,
                 self.load_estimate_entity,
                 self.load_room_mean_entity,
+                self.last_seen_entity,
             )
             if entity_id
         ]
@@ -395,6 +400,7 @@ def resolve_trv(
         load_balancing_entity=entity_ids.get(ROLE_LOAD_BALANCING),
         load_estimate_entity=entity_ids.get(ROLE_LOAD_ESTIMATE),
         load_room_mean_entity=entity_ids.get(ROLE_LOAD_ROOM_MEAN),
+        last_seen_entity=entity_ids.get(ROLE_LAST_SEEN),
     )
 
 

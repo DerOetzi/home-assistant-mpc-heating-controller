@@ -96,6 +96,7 @@ from .state_reader import (
     entity_is_on,
     state_float,
     state_is_on,
+    state_timestamp,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -397,7 +398,12 @@ class HeatingRoomCoordinator(Observable):
         self.learning_inputs.update_flow(state, time.time())
 
     def _trv_reported_ts(self, index: int) -> float | None:
-        """When the TRV last reported its temperature or valve opening."""
+        """When the TRV last reported its temperature or valve opening, or was seen.
+
+        A repeated value does not count as a report, so a TRV with constant
+        values looks silent by those two; its last-seen sensor, where the
+        profile has one, moves with every message.
+        """
         reported = [
             state.last_reported.timestamp()
             for entity_id in (
@@ -406,6 +412,11 @@ class HeatingRoomCoordinator(Observable):
             )
             if (state := available_state(self.hass, entity_id)) is not None
         ]
+        seen_ts = state_timestamp(
+            available_state(self.hass, self._trvs[index].last_seen_entity)
+        )
+        if seen_ts is not None:
+            reported.append(seen_ts)
         return max(reported, default=None)
 
     def _update_room_sensor(self, state: State | None) -> None:

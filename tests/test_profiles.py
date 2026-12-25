@@ -25,6 +25,7 @@ ALL_Z2M_PROPERTIES = (
     ("switch", "switch_load_balancing_enable", "_load_balancing_enable"),
     ("sensor", "load_estimate", "_load_estimate"),
     ("number", "load_room_mean", "_load_room_mean"),
+    ("sensor", "last_seen", "_last_seen"),
 )
 
 
@@ -83,6 +84,7 @@ async def test_a_zigbee2mqtt_ally_binds_all_its_entities(hass: HomeAssistant) ->
     )
     assert trv.load_estimate_entity == "sensor.heizung_wohnzimmer_load_estimate"
     assert trv.load_room_mean_entity == "number.heizung_wohnzimmer_load_room_mean"
+    assert trv.last_seen_entity == "sensor.heizung_wohnzimmer_last_seen"
     assert trv.shares_load
     assert trv.emitter == TRV_EMITTER
 
@@ -112,6 +114,7 @@ async def test_a_missing_optional_entity_is_left_out(hass: HomeAssistant) -> Non
     assert trv.mounted_mode_entity is None
     assert trv.external_temperature_entity is None
     assert trv.radiator_covered_entity is None
+    assert trv.last_seen_entity is None
     assert not trv.shares_load
 
 

@@ -28,6 +28,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.sun import get_astral_event_date
+from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 from pytest_homeassistant.common import (
     MockConfigEntry,
@@ -1329,6 +1330,39 @@ async def test_a_trv_silent_for_75_minutes_has_no_known_demand(
     await _poll(hass, freezer, 5)
     assert coordinator.room_demand_pct == 100.0
     assert coordinator.last_result.input.valve_position_missing is False
+
+    coordinator.async_unload()
+
+
+async def test_a_trv_seen_lately_keeps_its_unchanged_demand(
+    hass: HomeAssistant, freezer
+) -> None:
+    last_seen = "sensor.heizung_wohnzimmer_last_seen"
+    _seed_entities(hass)
+    hass.states.async_set(VALVE_ENTITY, "1")
+    coordinator = await _setup_coordinator(
+        hass, trvs=_trvs(valve_position_entity=VALVE_ENTITY, last_seen_entity=last_seen)
+    )
+
+    # Same opening and temperature for two hours, but the TRV keeps sending.
+    for _ in range(24):
+        hass.states.async_set(last_seen, dt_util.utcnow().isoformat())
+        await _poll(hass, freezer, 5)
+    assert coordinator.room_demand_pct == 1.0
+    assert coordinator.last_result.input.valve_position_missing is False
+
+    # It hangs. A restart writes the old time again: that is no sign of life.
+    seen = hass.states.get(last_seen).state
+    for _ in range(16):
+        hass.states.async_set(last_seen, seen, force_update=True)
+        await _poll(hass, freezer, 5)
+    assert coordinator.room_demand_pct is None
+    assert coordinator.last_result.input.valve_position_missing is True
+
+    # Without a time in the sensor only the other reports count.
+    hass.states.async_set(last_seen, "unknown")
+    await _poll(hass, freezer, 5)
+    assert coordinator.room_demand_pct is None
 
     coordinator.async_unload()
 

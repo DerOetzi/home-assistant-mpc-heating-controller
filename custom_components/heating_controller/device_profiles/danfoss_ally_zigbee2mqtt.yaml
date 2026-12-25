@@ -52,3 +52,7 @@ entities:
   load_room_mean:
     domain: number
     unique_id_suffix: _load_room_mean_zigbee2mqtt
+  # Moves with every message, also one that repeats the same values.
+  last_seen:
+    domain: sensor
+    unique_id_suffix: _last_seen_zigbee2mqtt

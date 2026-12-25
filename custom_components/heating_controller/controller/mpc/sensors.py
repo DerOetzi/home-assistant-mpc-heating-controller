@@ -28,7 +28,8 @@ SENSOR_OUTLIER_DRIFT_MATCH_DELTA_C = 1.0
 # expires the drift candidate before it can be confirmed.
 SENSOR_OUTLIER_DRIFT_MAX_INTERVAL_S = 2 * SENSOR_POLL_INTERVAL_MINUTES * 60
 # A valve opening counts as unknown once its TRV reported nothing for this
-# long, neither the opening nor its own temperature. An unchanged opening is
+# long: neither the opening nor its own temperature, nor any message by its
+# last-seen sensor, where it has one. An unchanged opening is
 # not reported again, so the age runs from the TRV's last report; a Zigbee
 # battery device that hangs stays available with its last values. A TRV with
 # constant values reports about once an hour; the age leaves room for that.
