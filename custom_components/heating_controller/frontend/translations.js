@@ -11,6 +11,7 @@ export const TRANSLATIONS = {
     status_forced_frost: "Frost protection enforced",
     status_automatic: "Automatic",
     status_blocked: "Blocked",
+    status_starting: "Starting…",
     unblock: "Unblock",
     radiator_not_heating: "Radiator not heating – check or bleed it",
 
@@ -334,6 +335,7 @@ export const TRANSLATIONS = {
     status_forced_frost: "Frostschutz erzwungen",
     status_automatic: "Automatik",
     status_blocked: "Blockiert",
+    status_starting: "Startet…",
     unblock: "Entblocken",
     radiator_not_heating: "Heizkörper heizt nicht – prüfen bzw. entlüften",
 

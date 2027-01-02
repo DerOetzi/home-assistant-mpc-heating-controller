@@ -46,7 +46,8 @@ map when you reorder or rename the row, but can't edit it.
 active mode, or "Frost protection enforced" if a window is open or the room's TRVs report as
 inactive. An **Unblock** button appears next to the title whenever the room is currently
 held by hand (HVAC mode not `auto`); it sets the room climate back to `auto`. Tapping the
-header itself expands or collapses the card. The mode is the room climate's preset; the
+header itself expands or collapses the card. While the room climate is unavailable, the
+status reads "Starting…" without the button. The mode is the room climate's preset; the
 switcher and Boost set it with `climate.set_preset_mode`.
 While a radiator stays cold although its valve is open (`binary_sensor.<room>_radiator_not_heating`,
 see the MPC guide's "Radiator check"), an amber radiator icon shows in the header, collapsed

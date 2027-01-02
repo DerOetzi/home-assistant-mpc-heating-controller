@@ -61,3 +61,7 @@ export const displayModeOf = (climate) =>
   climate?.attributes?.window_frost ? "frost_protection" : modeOf(climate);
 // HVAC mode auto: the comfort conditions choose the mode, nothing holds it.
 export const isAutomatic = (climate) => climate?.state === "auto";
+
+// Until the controller runs the room climate is unavailable: neither automatic
+// nor held by hand.
+export const isStarting = (climate) => climate?.state === "unavailable";

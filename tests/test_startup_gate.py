@@ -41,6 +41,39 @@ async def test_a_reload_with_everything_there_opens_at_once(
     assert opened == [True]
 
 
+async def test_a_reload_does_not_wait_for_a_missing_entity(
+    hass: HomeAssistant, freezer, caplog
+) -> None:
+    first, _opened = _gate(hass)
+    first.async_start()
+    await _wait(hass, freezer, STARTUP_TIMEOUT_S + 1)
+    caplog.clear()
+
+    reloaded, opened = _gate(hass)
+    reloaded.async_start()
+    await hass.async_block_till_done()
+
+    assert reloaded.is_open
+    assert opened == [True]
+    assert ENTITY in caplog.text
+
+
+async def test_a_reload_while_still_starting_keeps_waiting(
+    hass: HomeAssistant,
+) -> None:
+    first, _opened = _gate(hass)
+    first.async_start()
+    first.async_stop()
+
+    reloaded, opened = _gate(hass)
+    reloaded.async_start()
+    await hass.async_block_till_done()
+
+    assert not reloaded.is_open
+    assert opened == []
+    reloaded.async_stop()
+
+
 async def test_opens_after_the_last_entity_came_in_and_quiet(
     hass: HomeAssistant, freezer
 ) -> None:

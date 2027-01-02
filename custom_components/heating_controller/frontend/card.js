@@ -25,6 +25,7 @@ import {
   modeOptions,
   displayModeOf,
   isAutomatic,
+  isStarting,
 } from "./format.js";
 import {
   resolveRoles,
@@ -112,6 +113,9 @@ export class HeatingControllerCard extends HTMLElement {
   // ---------- derived state ----------
 
   _status(roles) {
+    if (isStarting(roles.mode)) {
+      return { text: t(this._hass, "status_starting"), forcedFrost: false };
+    }
     const mode = modeOf(roles.mode);
     const automation = isAutomatic(roles.mode);
     const labels = this._modeLabels(roles.mode, modeOptions(roles.mode));
@@ -340,11 +344,12 @@ export class HeatingControllerCard extends HTMLElement {
     // Only while the automation is blocked -- an always-visible button would
     // suggest there is something to do when there isn't.
     const unblock = root.getElementById("unblock");
-    unblock.hidden = isAutomatic(roles.mode);
+    unblock.hidden = isAutomatic(roles.mode) || isStarting(roles.mode);
 
     const icon = root.getElementById("statusIcon");
     if (status.forcedFrost) icon.icon = "mdi:snowflake-alert";
     else if (isAutomatic(roles.mode)) icon.icon = "mdi:auto-mode";
+    else if (isStarting(roles.mode)) icon.icon = "mdi:timer-sand";
     else icon.icon = "mdi:stop-circle-outline";
     // The icon shape says what the controller is doing, the mode colour tints
     // both the glyph and the disc behind it — same split as the old card.

@@ -6,7 +6,8 @@ more. Computed or written in between, the hub works on half the house --
 switches it cannot see stay as they were, a room without its sensor falls
 back to the TRVs. The gate stays shut until every entity the hub needs has a
 state and none came in for a while, or until a timeout; then it opens once
-and everything starts together.
+and everything starts together. A later reload does not wait again: an entity
+missing then is broken, not late.
 """
 
 from __future__ import annotations
@@ -24,10 +25,15 @@ from homeassistant.helpers.event import (
     async_track_state_change_event,
 )
 from homeassistant.helpers.start import async_at_started
+from homeassistant.util.hass_dict import HassKey
 
+from .const import DOMAIN
 from .state_reader import available_state
 
 _LOGGER = logging.getLogger(__name__)
+
+# Set once a gate opened; lives as long as this run of Home Assistant.
+_OPENED_BEFORE: HassKey[bool] = HassKey(f"{DOMAIN}_startup_gate_opened")
 
 # No needed entity came in for this long: the rest is not on its way.
 STARTUP_QUIET_S = 30
@@ -68,8 +74,11 @@ class StartupGate:
 
     @callback
     def async_start(self) -> None:
-        # Already running (a reload): the entities are as complete as they get.
-        if self._hass.state is CoreState.running and not self.missing:
+        missing = self.missing
+        reloaded = self._hass.data.get(_OPENED_BEFORE, False)
+        if self._hass.state is CoreState.running and (reloaded or not missing):
+            if missing:
+                _LOGGER.warning("Reloaded without %s", ", ".join(missing))
             self._open()
             return
         self._unsub.append(async_at_started(self._hass, self._async_ha_started))
@@ -140,6 +149,7 @@ class StartupGate:
         if self.is_open:
             return
         self.is_open = True
+        self._hass.data[_OPENED_BEFORE] = True
         self.async_stop()
         if self._started_ts is not None:
             _LOGGER.debug(
